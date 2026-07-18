@@ -191,6 +191,7 @@ public class HotelDAO {
             }
 
             insertAmenities(conn, newHotelId, hotel);
+            insertImages(conn, newHotelId, hotel.getImagePaths());
 
             conn.commit();
             return true;
@@ -239,6 +240,13 @@ public class HotelDAO {
             }
             insertAmenities(conn, hotel.getHotelId(), hotel);
 
+            // hotel_images ကိုလည်း amenities အတိုင်း Delete + Re-Insert ဖြင့် Update လုပ်မယ်
+            try (PreparedStatement delImg = conn.prepareStatement("DELETE FROM hotel_images WHERE hotel_id = ?")) {
+                delImg.setInt(1, hotel.getHotelId());
+                delImg.executeUpdate();
+            }
+            insertImages(conn, hotel.getHotelId(), hotel.getImagePaths());
+
             conn.commit();
             return true;
 
@@ -277,6 +285,30 @@ public class HotelDAO {
             ps.setBoolean(5, hotel.isHasGym());
             ps.setBoolean(6, hotel.isHasBreakfast());
             ps.executeUpdate();
+        }
+    }
+
+    // ================================================================
+    // Helper: hotel_images table ထဲကို Image Path စာရင်းကို Insert လုပ်ပေးတဲ့
+    // Private Method (addHotel/updateHotel နှစ်ခုစလုံးက Share သုံးမယ်)
+    // ================================================================
+    private void insertImages(Connection conn, int hotelId, List<String> imagePaths) throws SQLException {
+        if (imagePaths == null || imagePaths.isEmpty()) {
+            return; // ပုံ တစ်ပုံမှ မထည့်ရင် ဘာမှ မလုပ်ဘဲ ထွက်မယ်
+        }
+
+        String sql = "INSERT INTO hotel_images (hotel_id, image_path) VALUES (?, ?)";
+
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (String path : imagePaths) {
+                if (path == null || path.trim().isEmpty()) {
+                    continue; // ဗလာ Path များကို ကျော်သွားမယ်
+                }
+                ps.setInt(1, hotelId);
+                ps.setString(2, path.trim());
+                ps.addBatch();
+            }
+            ps.executeBatch(); // Path အားလုံးကို တစ်ကြိမ်တည်း Batch Insert လုပ်မယ် (Performance ပိုကောင်း)
         }
     }
 

@@ -14,18 +14,19 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.rmi.RemoteException;
 import java.sql.Time;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * AdminServlet
  * -----------------------------------------------------------------
- * Admin ဘက်က Request (Login, Add/Update/Delete Hotel, Logout) များကို
- * လက်ခံပြီး RMIConnector ကနေတဆင့် Server (HotelServiceImpl) ဆီကို
+ * Admin ဘက်က Request (Login, Dashboard, Add/Edit-Form/Update/Delete,
+ * Logout) များကို လက်ခံပြီး RMIConnector ကနေတဆင့် Server ဆီကို
  * ပို့ဆောင်ပေးတဲ့ Servlet ပါ။ Database ကို ဒီ Class က တိုက်ရိုက် မထိပါ —
  * အလုပ်အားလုံးကို RMI Interface ကနေတဆင့်ပဲ လုပ်ဆောင်ပါတယ်။
  *
  * URL: http://localhost:8080/Pathein_Hotel_System/AdminServlet
- * ?action=login / add / update / delete / logout ဆိုပြီး Parameter နဲ့
- * ခွဲခြားပါတယ်။
+ * ?action=login / dashboard / edit / add / update / delete / logout
  */
 @WebServlet("/AdminServlet")
 public class AdminServlet extends HttpServlet {
@@ -56,7 +57,7 @@ public class AdminServlet extends HttpServlet {
                     handleDelete(req, resp);
                     break;
                 default:
-                    resp.sendRedirect("adminLogin.jsp");
+                    resp.sendRedirect(req.getContextPath() + "/adminLogin.jsp");
             }
         } catch (RemoteException e) {
             // RMI/Database ချိတ်ဆက်မှု ပြတ်တောက်ခြင်း — Error Handling Requirement
@@ -71,14 +72,29 @@ public class AdminServlet extends HttpServlet {
             throws ServletException, IOException {
 
         String action = req.getParameter("action");
-
-        if ("logout".equals(action)) {
-            handleLogout(req, resp);
-            return;
+        if (action == null) {
+            action = "dashboard";
         }
 
-        // GET request ဖြင့် တိုက်ရိုက် ဝင်လာရင် Login Page ကိုပဲ ပြန်ပို့မယ်
-        resp.sendRedirect("adminLogin.jsp");
+        try {
+            switch (action) {
+                case "logout":
+                    handleLogout(req, resp);
+                    break;
+                case "edit":
+                    handleEditForm(req, resp);
+                    break;
+                case "dashboard":
+                    handleDashboard(req, resp);
+                    break;
+                default:
+                    resp.sendRedirect(req.getContextPath() + "/adminLogin.jsp");
+            }
+        } catch (RemoteException e) {
+            e.printStackTrace();
+            req.setAttribute("errorMessage", "စနစ်ခေတ္တချို့ယွင်းနေပါသည်။ ခဏနေမှ ပြန်ကြိုးစားပါ။");
+            req.getRequestDispatcher("error.jsp").forward(req, resp);
+        }
     }
 
     // ================================================================
@@ -98,7 +114,7 @@ public class AdminServlet extends HttpServlet {
             HttpSession session = req.getSession();
             session.setAttribute("adminUsername", username);
             session.setMaxInactiveInterval(30 * 60); // 30 minutes အလိုအလျောက် Timeout
-            resp.sendRedirect("adminDashboard.jsp");
+            resp.sendRedirect(req.getContextPath() + "/AdminServlet?action=dashboard");
         } else {
             req.setAttribute("loginError", "Username သို့မဟုတ် Password မှားနေပါသည်။");
             req.getRequestDispatcher("adminLogin.jsp").forward(req, resp);
@@ -113,7 +129,59 @@ public class AdminServlet extends HttpServlet {
         if (session != null) {
             session.invalidate(); // Unauthorized access ကို ကာကွယ်ရန်
         }
-        resp.sendRedirect("adminLogin.jsp");
+        resp.sendRedirect(req.getContextPath() + "/adminLogin.jsp");
+    }
+
+    // ================================================================
+    // Dashboard: Login ဝင်ထားသူအတွက် Hotel အားလုံးကို ဆွဲထုတ်ပြီး adminDashboard.jsp ဆီ ပို့မယ်
+    // (adminDashboard.jsp မှာ Hotel List Table ကို ပြသဖို့ ဒီ Data လိုအပ်ပါတယ်)
+    // ================================================================
+    private void handleDashboard(HttpServletRequest req, HttpServletResponse resp)
+            throws RemoteException, ServletException, IOException {
+
+        if (!isLoggedIn(req)) {
+            resp.sendRedirect(req.getContextPath() + "/adminLogin.jsp");
+            return;
+        }
+
+        HotelService service = RMIConnector.getHotelService();
+        List<HotelDTO> hotels = service.getAllHotels();
+        req.setAttribute("hotels", hotels);
+
+        // Add/Update/Delete ကနေ Redirect ဖြင့် ရောက်လာတဲ့ Flash Message ရှိလားစစ်ပြီး
+        // Session ထဲကနေ တစ်ကြိမ်တည်း ဖတ်ပြီး ရှင်းလိုက်မယ် (Post/Redirect/Get pattern)
+        HttpSession session = req.getSession(false);
+        if (session != null && session.getAttribute("flashMessage") != null) {
+            req.setAttribute("message", session.getAttribute("flashMessage"));
+            session.removeAttribute("flashMessage");
+        }
+
+        req.getRequestDispatcher("adminDashboard.jsp").forward(req, resp);
+    }
+
+    // ================================================================
+    // Edit Form: Edit လုပ်မယ့် Hotel ရဲ့ လက်ရှိ Data ကို ရှာပြီး adminEditHotel.jsp
+    // ဆီ ပို့မယ် (Form ထဲမှာ လက်ရှိ Value တွေကို Pre-fill လုပ်ဖို့ လိုအပ်ပါတယ်)
+    // ================================================================
+    private void handleEditForm(HttpServletRequest req, HttpServletResponse resp)
+            throws RemoteException, ServletException, IOException {
+
+        if (!isLoggedIn(req)) {
+            resp.sendRedirect(req.getContextPath() + "/adminLogin.jsp");
+            return;
+        }
+
+        int hotelId = Integer.parseInt(req.getParameter("hotelId"));
+        HotelService service = RMIConnector.getHotelService();
+        HotelDTO hotel = service.getHotelById(hotelId);
+
+        if (hotel == null) {
+            resp.sendRedirect(req.getContextPath() + "/AdminServlet?action=dashboard");
+            return;
+        }
+
+        req.setAttribute("hotel", hotel);
+        req.getRequestDispatcher("adminEditHotel.jsp").forward(req, resp);
     }
 
     // ================================================================
@@ -123,7 +191,7 @@ public class AdminServlet extends HttpServlet {
             throws RemoteException, ServletException, IOException {
 
         if (!isLoggedIn(req)) {
-            resp.sendRedirect("adminLogin.jsp");
+            resp.sendRedirect(req.getContextPath() + "/adminLogin.jsp");
             return;
         }
 
@@ -131,10 +199,12 @@ public class AdminServlet extends HttpServlet {
         HotelService service = RMIConnector.getHotelService();
         boolean success = service.addHotel(hotel);
 
-        req.setAttribute("message", success
+        setFlashMessage(req, success
                 ? "Hotel/Guest House အသစ် ထည့်သွင်းပြီးပါပြီ။"
                 : "ထည့်သွင်းခြင်း မအောင်မြင်ပါ။ ထပ်မံ ကြိုးစားပါ။");
-        req.getRequestDispatcher("adminDashboard.jsp").forward(req, resp);
+
+        // Post/Redirect/Get: Browser Refresh နှိပ်ရင် Hotel ထပ်ကာထပ်ကာ မထည့်မိစေရန် Redirect ပြန်လုပ်မယ်
+        resp.sendRedirect(req.getContextPath() + "/AdminServlet?action=dashboard");
     }
 
     // ================================================================
@@ -144,7 +214,7 @@ public class AdminServlet extends HttpServlet {
             throws RemoteException, ServletException, IOException {
 
         if (!isLoggedIn(req)) {
-            resp.sendRedirect("adminLogin.jsp");
+            resp.sendRedirect(req.getContextPath() + "/adminLogin.jsp");
             return;
         }
 
@@ -152,10 +222,11 @@ public class AdminServlet extends HttpServlet {
         HotelService service = RMIConnector.getHotelService();
         boolean success = service.updateHotel(hotel);
 
-        req.setAttribute("message", success
+        setFlashMessage(req, success
                 ? "အချက်အလက်များ ပြင်ဆင်ပြီးပါပြီ။"
                 : "ပြင်ဆင်ခြင်း မအောင်မြင်ပါ။");
-        req.getRequestDispatcher("adminDashboard.jsp").forward(req, resp);
+
+        resp.sendRedirect(req.getContextPath() + "/AdminServlet?action=dashboard");
     }
 
     // ================================================================
@@ -165,7 +236,7 @@ public class AdminServlet extends HttpServlet {
             throws RemoteException, ServletException, IOException {
 
         if (!isLoggedIn(req)) {
-            resp.sendRedirect("adminLogin.jsp");
+            resp.sendRedirect(req.getContextPath() + "/adminLogin.jsp");
             return;
         }
 
@@ -173,10 +244,11 @@ public class AdminServlet extends HttpServlet {
         HotelService service = RMIConnector.getHotelService();
         boolean success = service.deleteHotel(hotelId);
 
-        req.setAttribute("message", success
+        setFlashMessage(req, success
                 ? "ဖျက်သိမ်းပြီးပါပြီ။"
                 : "ဖျက်သိမ်းခြင်း မအောင်မြင်ပါ။");
-        req.getRequestDispatcher("adminDashboard.jsp").forward(req, resp);
+
+        resp.sendRedirect(req.getContextPath() + "/AdminServlet?action=dashboard");
     }
 
     // ================================================================
@@ -185,6 +257,14 @@ public class AdminServlet extends HttpServlet {
     private boolean isLoggedIn(HttpServletRequest req) {
         HttpSession session = req.getSession(false); // Session အသစ် ဖန်တီးမနေဘဲ ရှိမှသာ ယူမယ်
         return session != null && session.getAttribute("adminUsername") != null;
+    }
+
+    // ================================================================
+    // Helper: Redirect ပြီးနောက် တစ်ကြိမ်တည်း ပြသဖို့ Message ကို Session ထဲ ခဏသိမ်းမယ်
+    // (Redirect လုပ်တဲ့အခါ request Attribute တွေ ပျောက်သွားမှာမို့ Session ကို အသုံးပြုရတာပါ)
+    // ================================================================
+    private void setFlashMessage(HttpServletRequest req, String message) {
+        req.getSession().setAttribute("flashMessage", message);
     }
 
     // ================================================================
@@ -225,6 +305,20 @@ public class AdminServlet extends HttpServlet {
         hotel.setHasPool(req.getParameter("hasPool") != null);
         hotel.setHasGym(req.getParameter("hasGym") != null);
         hotel.setHasBreakfast(req.getParameter("hasBreakfast") != null);
+
+        // Gallery: <textarea name="imagePaths"> ထဲက Comma-separated Path များကို List အဖြစ် ခွဲမယ်
+        // (Real File Upload/ImageServlet ကို ဒီ Project Scope အတွက် ရိုးရှင်းအောင် မလုပ်သေးဘဲ
+        //  Admin က Path/URL ကို Text အနေနဲ့ ရိုက်ထည့်ရတဲ့ ပုံစံဖြင့် ခဏတာ အစားထိုးထားပါတယ်)
+        String imagePathsRaw = req.getParameter("imagePaths");
+        List<String> imagePaths = new ArrayList<>();
+        if (imagePathsRaw != null && !imagePathsRaw.trim().isEmpty()) {
+            for (String path : imagePathsRaw.split(",")) {
+                if (!path.trim().isEmpty()) {
+                    imagePaths.add(path.trim());
+                }
+            }
+        }
+        hotel.setImagePaths(imagePaths);
 
         return hotel;
     }
