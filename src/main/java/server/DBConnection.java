@@ -17,9 +17,9 @@ import java.sql.SQLException;
 public class DBConnection {
 
     private static final String DB_URL =
-            "jdbc:mysql://localhost:3307/pathein_hotel_db?useSSL=false&serverTimezone=UTC";
+            "jdbc:mysql://localhost:3306/pathein_hotel_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC";
     private static final String DB_USER = "root";
-    private static final String DB_PASSWORD = "1234qwer"; // <-- ခင်ဗျားရဲ့ MySQL password အစား ပြောင်းရေးပါ
+    private static final String DB_PASSWORD = "123456";
 
     // Static block: JDBC Driver ကို Class Load ဖြစ်တဲ့အချိန်မှာ တစ်ကြိမ်ပဲ register လုပ်ပါတယ်
     static {

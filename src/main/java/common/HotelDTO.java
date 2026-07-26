@@ -13,26 +13,41 @@ import java.util.List;
  * ထဲမှာ ထားရပါတယ်။ RMI နှင့် Network ကနေတဆင့် ပို့လွှတ်ရမှာဖြစ်လို့
  * Serializable ကို မဖြစ်မနေ Implement လုပ်ရပါမယ်။
  *
- * hotels, amenities, hotel_images, ratings — Table 4 ခုစလုံးရဲ့ Data
- * တွေကို ဒီ Class တစ်ခုတည်းထဲမှာ စုစည်းထားပါတယ် (Join လုပ်ထားသလိုမျိုး)။
+ * hotels, room_types, amenities, hotel_images, ratings — Table 5 ခု
+ * စလုံးရဲ့ Data တွေကို ဒီ Class တစ်ခုတည်းထဲမှာ စုစည်းထားပါတယ်
+ * (Join လုပ်ထားသလိုမျိုး)။
+ *
+ * v2 Changes:
+ *   - latitude/longitude ဖယ်ရှားခဲ့ (site က information-only ဖြစ်၍
+ *     admin manual coordinate ထက် Google Maps share link က ပိုတိကျသည်)
+ *   - googleMapsUrl အသစ်ထည့် — Map embed/Directions link နှစ်ခုစလုံး
+ *     ဒီ URL ကို တိုက်ရိုက် သုံးမည်
+ *   - roomTypes (List<RoomTypeDTO>) အသစ်ထည့် — Reality အတိုင်း
+ *     Room capacity/price ကွဲပြားမှုကို ကိုင်တွယ်ရန်
+ *   - minPrice/maxPrice တို့သည် admin manual input မဟုတ်တော့ဘဲ
+ *     room_types table အပေါ် database trigger များက auto-sync
+ *     လုပ်ပေးသော cache column များအဖြစ်သာ ကျန်ရှိသည် (Budget filter
+ *     fast query အတွက်)
  */
 public class HotelDTO implements Serializable {
 
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
 
     // ---------- hotels table ----------
     private int hotelId;
-    private String name;
-    private String type;          // "Hotel" or "Guest House"
+    private String name;          // "Hotel" or "Guest House"
+    private String type;
     private String phone;
     private String email;
     private String address;
     private Time checkInTime;
     private Time checkOutTime;
-    private BigDecimal minPrice;
-    private BigDecimal maxPrice;
-    private double latitude;
-    private double longitude;
+    private BigDecimal minPrice;   // room_types trigger မှ auto-sync (read-only — admin မဖြည့်ရ)
+    private BigDecimal maxPrice;   // room_types trigger မှ auto-sync (read-only — admin မဖြည့်ရ)
+    private String googleMapsUrl;  // Google Maps share link — Map embed/Directions အတွက်
+
+    // ---------- room_types table ----------
+    private List<RoomTypeDTO> roomTypes;
 
     // ---------- amenities table ----------
     private boolean hasWifi;
@@ -57,7 +72,8 @@ public class HotelDTO implements Serializable {
     // Full-argument constructor
     public HotelDTO(int hotelId, String name, String type, String phone, String email,
                      String address, Time checkInTime, Time checkOutTime,
-                     BigDecimal minPrice, BigDecimal maxPrice, double latitude, double longitude,
+                     BigDecimal minPrice, BigDecimal maxPrice, String googleMapsUrl,
+                     List<RoomTypeDTO> roomTypes,
                      boolean hasWifi, boolean hasParking, boolean hasPool, boolean hasGym,
                      boolean hasBreakfast, List<String> imagePaths,
                      double averageRating, int totalRatings) {
@@ -71,8 +87,8 @@ public class HotelDTO implements Serializable {
         this.checkOutTime = checkOutTime;
         this.minPrice = minPrice;
         this.maxPrice = maxPrice;
-        this.latitude = latitude;
-        this.longitude = longitude;
+        this.googleMapsUrl = googleMapsUrl;
+        this.roomTypes = roomTypes;
         this.hasWifi = hasWifi;
         this.hasParking = hasParking;
         this.hasPool = hasPool;
@@ -165,20 +181,20 @@ public class HotelDTO implements Serializable {
         this.maxPrice = maxPrice;
     }
 
-    public double getLatitude() {
-        return latitude;
+    public String getGoogleMapsUrl() {
+        return googleMapsUrl;
     }
 
-    public void setLatitude(double latitude) {
-        this.latitude = latitude;
+    public void setGoogleMapsUrl(String googleMapsUrl) {
+        this.googleMapsUrl = googleMapsUrl;
     }
 
-    public double getLongitude() {
-        return longitude;
+    public List<RoomTypeDTO> getRoomTypes() {
+        return roomTypes;
     }
 
-    public void setLongitude(double longitude) {
-        this.longitude = longitude;
+    public void setRoomTypes(List<RoomTypeDTO> roomTypes) {
+        this.roomTypes = roomTypes;
     }
 
     public boolean isHasWifi() {
@@ -253,6 +269,7 @@ public class HotelDTO implements Serializable {
                 ", type='" + type + '\'' +
                 ", minPrice=" + minPrice +
                 ", maxPrice=" + maxPrice +
+                ", roomTypes=" + (roomTypes != null ? roomTypes.size() : 0) +
                 ", averageRating=" + averageRating +
                 '}';
     }

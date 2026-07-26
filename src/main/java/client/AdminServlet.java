@@ -2,36 +2,61 @@ package client;
 
 import common.HotelDTO;
 import common.HotelService;
+import common.RoomTypeDTO;
+import common.UserDTO;
 
 import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.Part;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.rmi.RemoteException;
 import java.sql.Time;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * AdminServlet
  * -----------------------------------------------------------------
- * Admin ဘက်က Request (Login, Dashboard, Add/Edit-Form/Update/Delete,
- * Logout) များကို လက်ခံပြီး RMIConnector ကနေတဆင့် Server ဆီကို
- * ပို့ဆောင်ပေးတဲ့ Servlet ပါ။ Database ကို ဒီ Class က တိုက်ရိုက် မထိပါ —
- * အလုပ်အားလုံးကို RMI Interface ကနေတဆင့်ပဲ လုပ်ဆောင်ပါတယ်။
+ * Admin ဘက်ရဲ့ Dashboard/CRUD Request များကို ကိုင်တွယ်တဲ့ Servlet ။
+ * Login/Signup/Logout ကတော့ AuthServlet (Unified Login Form) ကနေပဲ
+ * လုပ်ဆောင်ပါတယ် — ဒီ Class မှာ "login"/"logout" action မရှိတော့ပါ။
  *
  * URL: http://localhost:8080/Pathein_Hotel_System/AdminServlet
- * ?action=login / dashboard / edit / add / update / delete / logout
+ * ?action=dashboard (default) / edit / add / update / delete
+ *
+ * v2 Changes:
+ *   - latitude/longitude parameter ဖတ်ခြင်း ဖျက်ခဲ့ — googleMapsUrl
+ *     parameter ကို အစားထိုးဖတ်သည်
+ *   - minPrice/maxPrice ကို admin form ကနေ တိုက်ရိုက် မဖတ်တော့ပါ — ဒါတွေက
+ *     room_types data အပေါ် DB Trigger က auto-sync လုပ်ပေးသော cache
+ *     column များဖြစ်သည်
+ *   - roomTypeName[], roomCapacity[], roomPrice[], roomQty[],
+ *     roomDescription[] array parameters များကို ဖတ်ပြီး
+ *     List<RoomTypeDTO> အဖြစ် ပြောင်းသည်
  */
 @WebServlet("/AdminServlet")
+@MultipartConfig(
+        fileSizeThreshold = 1024 * 1024,
+        maxFileSize = 1024 * 1024 * 5,
+        maxRequestSize = 1024 * 1024 * 25
+)
 public class AdminServlet extends HttpServlet {
 
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
+
+    private static final String UPLOAD_DIR = "images";
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp)
@@ -44,9 +69,6 @@ public class AdminServlet extends HttpServlet {
 
         try {
             switch (action) {
-                case "login":
-                    handleLogin(req, resp);
-                    break;
                 case "add":
                     handleAdd(req, resp);
                     break;
@@ -57,12 +79,20 @@ public class AdminServlet extends HttpServlet {
                     handleDelete(req, resp);
                     break;
                 default:
-                    resp.sendRedirect(req.getContextPath() + "/adminLogin.jsp");
+                    resp.sendRedirect(req.getContextPath() + "/AuthServlet");
             }
         } catch (RemoteException e) {
-            // RMI/Database ချိတ်ဆက်မှု ပြတ်တောက်ခြင်း — Error Handling Requirement
             e.printStackTrace();
             req.setAttribute("errorMessage", "စနစ်ခေတ္တချို့ယွင်းနေပါသည်။ ခဏနေမှ ပြန်ကြိုးစားပါ။");
+            req.getRequestDispatcher("error.jsp").forward(req, resp);
+        } catch (NumberFormatException e) {
+            e.printStackTrace();
+            req.setAttribute("errorMessage", "ဂဏန်းများ ရိုက်ထည့်ရမည့် Field (Room Type ၏ Capacity/ဈေးနှုန်း/"
+                    + "အခန်းအရေအတွက်) ကို မှန်ကန်စွာ ဖြည့်ထားခြင်း ရှိ/မရှိ ပြန်စစ်ပါ။");
+            req.getRequestDispatcher("error.jsp").forward(req, resp);
+        } catch (Exception e) {
+            e.printStackTrace();
+            req.setAttribute("errorMessage", "မမျှော်လင့်ထားသော အမှားတစ်ခု ဖြစ်ပွားခဲ့ပါသည်။");
             req.getRequestDispatcher("error.jsp").forward(req, resp);
         }
     }
@@ -78,9 +108,6 @@ public class AdminServlet extends HttpServlet {
 
         try {
             switch (action) {
-                case "logout":
-                    handleLogout(req, resp);
-                    break;
                 case "edit":
                     handleEditForm(req, resp);
                     break;
@@ -88,59 +115,24 @@ public class AdminServlet extends HttpServlet {
                     handleDashboard(req, resp);
                     break;
                 default:
-                    resp.sendRedirect(req.getContextPath() + "/adminLogin.jsp");
+                    resp.sendRedirect(req.getContextPath() + "/AuthServlet");
             }
         } catch (RemoteException e) {
             e.printStackTrace();
             req.setAttribute("errorMessage", "စနစ်ခေတ္တချို့ယွင်းနေပါသည်။ ခဏနေမှ ပြန်ကြိုးစားပါ။");
             req.getRequestDispatcher("error.jsp").forward(req, resp);
+        } catch (NumberFormatException e) {
+            e.printStackTrace();
+            req.setAttribute("errorMessage", "hotelId Parameter မှားယွင်းနေပါသည်။");
+            req.getRequestDispatcher("error.jsp").forward(req, resp);
         }
     }
 
-    // ================================================================
-    // Login: Username/Password ကို RMI ကနေတဆင့် Server ဆီ ပို့ပြီး BCrypt တိုက်စစ်စေမယ်
-    // ================================================================
-    private void handleLogin(HttpServletRequest req, HttpServletResponse resp)
-            throws RemoteException, ServletException, IOException {
-
-        String username = req.getParameter("username");
-        String password = req.getParameter("password");
-
-        HotelService service = RMIConnector.getHotelService();
-        boolean success = service.adminLogin(username, password);
-
-        if (success) {
-            // Session Management: Login အောင်မြင်မှသာ Session ဖန်တီးပေးမယ်
-            HttpSession session = req.getSession();
-            session.setAttribute("adminUsername", username);
-            session.setMaxInactiveInterval(30 * 60); // 30 minutes အလိုအလျောက် Timeout
-            resp.sendRedirect(req.getContextPath() + "/AdminServlet?action=dashboard");
-        } else {
-            req.setAttribute("loginError", "Username သို့မဟုတ် Password မှားနေပါသည်။");
-            req.getRequestDispatcher("adminLogin.jsp").forward(req, resp);
-        }
-    }
-
-    // ================================================================
-    // Logout: Session ကို ဖျက်သိမ်းပြီး Login Page ဆီ ပြန်ပို့မယ်
-    // ================================================================
-    private void handleLogout(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        HttpSession session = req.getSession(false);
-        if (session != null) {
-            session.invalidate(); // Unauthorized access ကို ကာကွယ်ရန်
-        }
-        resp.sendRedirect(req.getContextPath() + "/adminLogin.jsp");
-    }
-
-    // ================================================================
-    // Dashboard: Login ဝင်ထားသူအတွက် Hotel အားလုံးကို ဆွဲထုတ်ပြီး adminDashboard.jsp ဆီ ပို့မယ်
-    // (adminDashboard.jsp မှာ Hotel List Table ကို ပြသဖို့ ဒီ Data လိုအပ်ပါတယ်)
-    // ================================================================
     private void handleDashboard(HttpServletRequest req, HttpServletResponse resp)
             throws RemoteException, ServletException, IOException {
 
-        if (!isLoggedIn(req)) {
-            resp.sendRedirect(req.getContextPath() + "/adminLogin.jsp");
+        if (!isLoggedInAsAdmin(req)) {
+            resp.sendRedirect(req.getContextPath() + "/AuthServlet");
             return;
         }
 
@@ -148,8 +140,6 @@ public class AdminServlet extends HttpServlet {
         List<HotelDTO> hotels = service.getAllHotels();
         req.setAttribute("hotels", hotels);
 
-        // Add/Update/Delete ကနေ Redirect ဖြင့် ရောက်လာတဲ့ Flash Message ရှိလားစစ်ပြီး
-        // Session ထဲကနေ တစ်ကြိမ်တည်း ဖတ်ပြီး ရှင်းလိုက်မယ် (Post/Redirect/Get pattern)
         HttpSession session = req.getSession(false);
         if (session != null && session.getAttribute("flashMessage") != null) {
             req.setAttribute("message", session.getAttribute("flashMessage"));
@@ -159,15 +149,11 @@ public class AdminServlet extends HttpServlet {
         req.getRequestDispatcher("adminDashboard.jsp").forward(req, resp);
     }
 
-    // ================================================================
-    // Edit Form: Edit လုပ်မယ့် Hotel ရဲ့ လက်ရှိ Data ကို ရှာပြီး adminEditHotel.jsp
-    // ဆီ ပို့မယ် (Form ထဲမှာ လက်ရှိ Value တွေကို Pre-fill လုပ်ဖို့ လိုအပ်ပါတယ်)
-    // ================================================================
     private void handleEditForm(HttpServletRequest req, HttpServletResponse resp)
             throws RemoteException, ServletException, IOException {
 
-        if (!isLoggedIn(req)) {
-            resp.sendRedirect(req.getContextPath() + "/adminLogin.jsp");
+        if (!isLoggedInAsAdmin(req)) {
+            resp.sendRedirect(req.getContextPath() + "/AuthServlet");
             return;
         }
 
@@ -184,14 +170,11 @@ public class AdminServlet extends HttpServlet {
         req.getRequestDispatcher("adminEditHotel.jsp").forward(req, resp);
     }
 
-    // ================================================================
-    // Add Hotel: Login ဝင်ထားသူသာ ပြုလုပ်ခွင့်ရှိမယ် (Session Check)
-    // ================================================================
     private void handleAdd(HttpServletRequest req, HttpServletResponse resp)
             throws RemoteException, ServletException, IOException {
 
-        if (!isLoggedIn(req)) {
-            resp.sendRedirect(req.getContextPath() + "/adminLogin.jsp");
+        if (!isLoggedInAsAdmin(req)) {
+            resp.sendRedirect(req.getContextPath() + "/AuthServlet");
             return;
         }
 
@@ -203,18 +186,14 @@ public class AdminServlet extends HttpServlet {
                 ? "Hotel/Guest House အသစ် ထည့်သွင်းပြီးပါပြီ။"
                 : "ထည့်သွင်းခြင်း မအောင်မြင်ပါ။ ထပ်မံ ကြိုးစားပါ။");
 
-        // Post/Redirect/Get: Browser Refresh နှိပ်ရင် Hotel ထပ်ကာထပ်ကာ မထည့်မိစေရန် Redirect ပြန်လုပ်မယ်
         resp.sendRedirect(req.getContextPath() + "/AdminServlet?action=dashboard");
     }
 
-    // ================================================================
-    // Update Hotel
-    // ================================================================
     private void handleUpdate(HttpServletRequest req, HttpServletResponse resp)
             throws RemoteException, ServletException, IOException {
 
-        if (!isLoggedIn(req)) {
-            resp.sendRedirect(req.getContextPath() + "/adminLogin.jsp");
+        if (!isLoggedInAsAdmin(req)) {
+            resp.sendRedirect(req.getContextPath() + "/AuthServlet");
             return;
         }
 
@@ -229,14 +208,11 @@ public class AdminServlet extends HttpServlet {
         resp.sendRedirect(req.getContextPath() + "/AdminServlet?action=dashboard");
     }
 
-    // ================================================================
-    // Delete Hotel
-    // ================================================================
     private void handleDelete(HttpServletRequest req, HttpServletResponse resp)
             throws RemoteException, ServletException, IOException {
 
-        if (!isLoggedIn(req)) {
-            resp.sendRedirect(req.getContextPath() + "/adminLogin.jsp");
+        if (!isLoggedInAsAdmin(req)) {
+            resp.sendRedirect(req.getContextPath() + "/AuthServlet");
             return;
         }
 
@@ -252,25 +228,22 @@ public class AdminServlet extends HttpServlet {
     }
 
     // ================================================================
-    // Helper: Login ဝင်ထားခြင်း ရှိ/မရှိ Session ထဲက စစ်ဆေးမယ်
+    // Helper: Session ထဲက loggedInUser သည် Admin Role ဟုတ်မဟုတ် စစ်ဆေးမည်
     // ================================================================
-    private boolean isLoggedIn(HttpServletRequest req) {
-        HttpSession session = req.getSession(false); // Session အသစ် ဖန်တီးမနေဘဲ ရှိမှသာ ယူမယ်
-        return session != null && session.getAttribute("adminUsername") != null;
+    private boolean isLoggedInAsAdmin(HttpServletRequest req) {
+        HttpSession session = req.getSession(false);
+        if (session == null) {
+            return false;
+        }
+        Object userObj = session.getAttribute("loggedInUser");
+        return (userObj instanceof UserDTO) && ((UserDTO) userObj).isAdmin();
     }
 
-    // ================================================================
-    // Helper: Redirect ပြီးနောက် တစ်ကြိမ်တည်း ပြသဖို့ Message ကို Session ထဲ ခဏသိမ်းမယ်
-    // (Redirect လုပ်တဲ့အခါ request Attribute တွေ ပျောက်သွားမှာမို့ Session ကို အသုံးပြုရတာပါ)
-    // ================================================================
     private void setFlashMessage(HttpServletRequest req, String message) {
         req.getSession().setAttribute("flashMessage", message);
     }
 
-    // ================================================================
-    // Helper: Form ကနေ ရလာတဲ့ Parameter တွေကို HotelDTO object အဖြစ် ပြောင်းမယ်
-    // ================================================================
-    private HotelDTO buildHotelFromRequest(HttpServletRequest req) {
+    private HotelDTO buildHotelFromRequest(HttpServletRequest req) throws IOException, ServletException {
         HotelDTO hotel = new HotelDTO();
 
         String hotelIdParam = req.getParameter("hotelId");
@@ -284,7 +257,6 @@ public class AdminServlet extends HttpServlet {
         hotel.setEmail(req.getParameter("email"));
         hotel.setAddress(req.getParameter("address"));
 
-        // HTML <input type="time"> က "HH:mm" ပုံစံနဲ့ ပို့တာမို့ Time.valueOf() အတွက် ":00" ထပ်ပေါင်းပေးရမယ်
         String checkIn = req.getParameter("checkInTime");
         String checkOut = req.getParameter("checkOutTime");
         if (checkIn != null && !checkIn.trim().isEmpty()) {
@@ -294,32 +266,125 @@ public class AdminServlet extends HttpServlet {
             hotel.setCheckOutTime(Time.valueOf(checkOut + ":00"));
         }
 
-        hotel.setMinPrice(new BigDecimal(req.getParameter("minPrice")));
-        hotel.setMaxPrice(new BigDecimal(req.getParameter("maxPrice")));
-        hotel.setLatitude(Double.parseDouble(req.getParameter("latitude")));
-        hotel.setLongitude(Double.parseDouble(req.getParameter("longitude")));
+        // Google Maps share URL — Map embed/Directions link နှစ်ခုစလုံး
+        // ဒီ URL ကို တိုက်ရိုက် သုံးမည် (latitude/longitude parameter မရှိတော့ပါ)
+        String googleMapsUrl = req.getParameter("googleMapsUrl");
+        hotel.setGoogleMapsUrl((googleMapsUrl != null && !googleMapsUrl.trim().isEmpty())
+                ? googleMapsUrl.trim() : null);
 
-        // Checkbox တွေက ကလစ်ထားရင်သာ Parameter ပို့လာမှာမို့ null-check ဖြင့် boolean ပြောင်းမယ်
+        // NOTE: minPrice/maxPrice ကို ဒီနေရာမှာ လုံးဝ မဖတ်တော့ပါ —
+        // room_types data ကနေ DB Trigger က auto-sync လုပ်ပေးပါလိမ့်မည်။
+
         hotel.setHasWifi(req.getParameter("hasWifi") != null);
         hotel.setHasParking(req.getParameter("hasParking") != null);
         hotel.setHasPool(req.getParameter("hasPool") != null);
         hotel.setHasGym(req.getParameter("hasGym") != null);
         hotel.setHasBreakfast(req.getParameter("hasBreakfast") != null);
 
-        // Gallery: <textarea name="imagePaths"> ထဲက Comma-separated Path များကို List အဖြစ် ခွဲမယ်
-        // (Real File Upload/ImageServlet ကို ဒီ Project Scope အတွက် ရိုးရှင်းအောင် မလုပ်သေးဘဲ
-        //  Admin က Path/URL ကို Text အနေနဲ့ ရိုက်ထည့်ရတဲ့ ပုံစံဖြင့် ခဏတာ အစားထိုးထားပါတယ်)
-        String imagePathsRaw = req.getParameter("imagePaths");
         List<String> imagePaths = new ArrayList<>();
-        if (imagePathsRaw != null && !imagePathsRaw.trim().isEmpty()) {
-            for (String path : imagePathsRaw.split(",")) {
+        String imageUrlsRaw = req.getParameter("imageUrls");
+        if (imageUrlsRaw != null && !imageUrlsRaw.trim().isEmpty()) {
+            for (String path : imageUrlsRaw.split(",")) {
                 if (!path.trim().isEmpty()) {
                     imagePaths.add(path.trim());
                 }
             }
         }
+
+        imagePaths.addAll(saveUploadedImages(req));
+
         hotel.setImagePaths(imagePaths);
 
+        hotel.setRoomTypes(buildRoomTypesFromRequest(req));
+
         return hotel;
+    }
+
+ // ================================================================
+    // Helper: Room Type dynamic-row array parameters (roomTypeName[],
+    // roomCapacity[], roomDurationType[], roomPrice[], roomFeatures[])
+    // ကို ဖတ်ပြီး List<RoomTypeDTO> အဖြစ် ပြောင်းခြင်း
+    // ================================================================
+    private List<RoomTypeDTO> buildRoomTypesFromRequest(HttpServletRequest req) {
+        List<RoomTypeDTO> roomTypes = new ArrayList<>();
+
+        String[] names = req.getParameterValues("roomTypeName[]");
+        String[] capacities = req.getParameterValues("roomCapacity[]");
+        String[] durationTypes = req.getParameterValues("roomDurationType[]");
+        String[] prices = req.getParameterValues("roomPrice[]");
+        String[] featuresArr = req.getParameterValues("roomFeatures[]");
+
+        if (names == null) {
+            return roomTypes;
+        }
+
+        for (int i = 0; i < names.length; i++) {
+            String name = names[i] != null ? names[i].trim() : "";
+            if (name.isEmpty()) {
+                continue; // ဗလာ row ဆိုရင် ကျော်လိုက်မည် (JS ဘက်က row ဖျက်ရာတွင် ကျန်ခဲ့နိုင်သည်)
+            }
+
+            int capacity = (capacities != null && i < capacities.length && !capacities[i].trim().isEmpty())
+                    ? Integer.parseInt(capacities[i].trim()) : 1;
+
+            String durationType = (durationTypes != null && i < durationTypes.length && !durationTypes[i].trim().isEmpty())
+                    ? durationTypes[i].trim() : RoomTypeDTO.DURATION_OVERNIGHT;
+
+            BigDecimal price = (prices != null && i < prices.length && !prices[i].trim().isEmpty())
+                    ? new BigDecimal(prices[i].trim()) : BigDecimal.ZERO;
+
+            String features = (featuresArr != null && i < featuresArr.length && !featuresArr[i].trim().isEmpty())
+                    ? featuresArr[i].trim() : null;
+
+            roomTypes.add(new RoomTypeDTO(name, capacity, durationType, price, features));
+        }
+
+        return roomTypes;
+    }
+
+    private List<String> saveUploadedImages(HttpServletRequest req) throws IOException, ServletException {
+        List<String> savedPaths = new ArrayList<>();
+
+        String uploadRealPath = getServletContext().getRealPath("/" + UPLOAD_DIR);
+        if (uploadRealPath == null) {
+            return savedPaths;
+        }
+
+        Path uploadDirPath = Paths.get(uploadRealPath);
+        if (!Files.exists(uploadDirPath)) {
+            Files.createDirectories(uploadDirPath);
+        }
+
+        for (Part part : req.getParts()) {
+            if (!"imageFiles".equals(part.getName())) {
+                continue;
+            }
+
+            String submittedFileName = part.getSubmittedFileName();
+            if (submittedFileName == null || submittedFileName.trim().isEmpty() || part.getSize() == 0) {
+                continue;
+            }
+
+            String contentType = part.getContentType();
+            if (contentType == null || !contentType.startsWith("image/")) {
+                continue;
+            }
+
+            String extension = "";
+            int dotIndex = submittedFileName.lastIndexOf('.');
+            if (dotIndex >= 0) {
+                extension = submittedFileName.substring(dotIndex);
+            }
+            String newFileName = UUID.randomUUID().toString() + extension;
+
+            Path targetPath = uploadDirPath.resolve(newFileName);
+            try (InputStream input = part.getInputStream()) {
+                Files.copy(input, targetPath);
+            }
+
+            savedPaths.add(UPLOAD_DIR + "/" + newFileName);
+        }
+
+        return savedPaths;
     }
 }

@@ -1,10 +1,14 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ page import="common.HotelDTO" %>
+<%@ page import="common.RoomTypeDTO" %>
 <%@ page import="common.HtmlUtils" %>
+<%@ page import="common.ImageUtils" %>
+<%@ page import="common.UserDTO" %>
+<%@ page import="common.RatingDTO" %>
 <%@ page import="java.util.List" %>
+<%@ page import="java.net.URLEncoder" %>
+<%@ page import="java.nio.charset.StandardCharsets" %>
 <%
-    // UserServlet ရဲ့ handleDetail() method က setAttribute("hotel", ...) လုပ်ပြီး
-    // ဒီ Page ဆီ forward() ဖြင့် ပို့ပေးမှာ ဖြစ်ပါတယ်
     HotelDTO hotel = (HotelDTO) request.getAttribute("hotel");
 
     if (hotel == null) {
@@ -12,153 +16,287 @@
         return;
     }
 
+    Integer myRating = (Integer) request.getAttribute("myRating");
+    List<RatingDTO> ratings = (List<RatingDTO>) request.getAttribute("ratings");
+    List<RoomTypeDTO> roomTypes = hotel.getRoomTypes();
+
     List<String> images = hotel.getImagePaths();
     boolean hasImages = images != null && !images.isEmpty();
     double ratingPercent = (hotel.getAverageRating() / 5.0) * 100;
     String ctx = request.getContextPath();
 
-    // XSS ကာကွယ်ရန်: Database ကနေ လာတဲ့ Text အားလုံးကို HTML ထဲ Print မလုပ်ခင်
-    // HtmlUtils.escape() ဖြင့် Escape လုပ်ထားမယ် (Admin က Hotel Name/Address ထဲမှာ
-    // <script> Tag ရေးထည့်ခဲ့ရင်တောင် Browser ဘက်မှာ Run မဖြစ်တော့အောင် ကာကွယ်ပေးတယ်)
     String safeName = HtmlUtils.escape(hotel.getName());
     String safeType = HtmlUtils.escape(hotel.getType());
     String safeAddress = HtmlUtils.escape(hotel.getAddress());
     String safePhone = HtmlUtils.escape(hotel.getPhone());
     String safeEmail = HtmlUtils.escape(hotel.getEmail());
+
+    String mainImageUrl = HtmlUtils.escape(
+            ImageUtils.resolve(ctx, hasImages ? images.get(0) : null));
+
+    boolean hasMapUrl = hotel.getGoogleMapsUrl() != null && !hotel.getGoogleMapsUrl().trim().isEmpty();
+    String safeMapUrl = hasMapUrl ? HtmlUtils.escape(hotel.getGoogleMapsUrl()) : "";
+
+    String embedMapUrl = "https://maps.google.com/maps?q=" +
+            URLEncoder.encode(hotel.getAddress() + ", Pathein, Myanmar", StandardCharsets.UTF_8) +
+            "&z=15&output=embed";
+
+    Object loggedInObj = session.getAttribute("loggedInUser");
+    UserDTO loggedInUser = (loggedInObj instanceof UserDTO) ? (UserDTO) loggedInObj : null;
 %>
 <!DOCTYPE html>
 <html lang="my">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><%= safeName %> - Pathein Hotel &amp; Guest House</title>
+    <title><%= safeName %> – Pathein Hotel</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="${pageContext.request.contextPath}/css/style.css">
 </head>
 <body class="details-page">
 
-<header class="site-header">
+<!-- ===== HEADER (Modern) ===== -->
+<header class="header">
     <div class="container">
-        <h1>Pathein <span>Hotel &amp; Guest House</span></h1>
-        <nav>
-            <a href="${pageContext.request.contextPath}/index.jsp">Home</a>
-            <a href="${pageContext.request.contextPath}/adminLogin.jsp">Admin Login</a>
+        <a href="${pageContext.request.contextPath}/index.jsp" class="logo">
+            <span class="logo-icon">✦</span>
+            Pathein<span>Hotel</span>
+        </a>
+        <nav class="nav">
+            <a href="${pageContext.request.contextPath}/index.jsp" class="nav-link">Home</a>
+            <% if (loggedInUser != null) { %>
+                <a href="${pageContext.request.contextPath}/AuthServlet?action=logout" class="nav-link">Logout</a>
+                <span class="nav-user">👋 <%= HtmlUtils.escape(loggedInUser.getUsername()) %></span>
+            <% } else { %>
+                <a href="${pageContext.request.contextPath}/AuthServlet" class="nav-link nav-login">Sign In</a>
+            <% } %>
         </nav>
     </div>
 </header>
 
-<main class="detail-main">
-
-    <a href="${pageContext.request.contextPath}/index.jsp" class="back-link">&larr; ရှာဖွေမှု စာရင်းသို့ ပြန်သွားရန်</a>
-
-    <div class="detail-title-row">
-        <h2><%= safeName %></h2>
-        <span class="hotel-type-badge"><%= safeType %></span>
-        <span class="star-rating-display">
-            <span class="stars-empty">★★★★★</span>
-            <span class="stars-filled" style="width: <%= ratingPercent %>%">★★★★★</span>
-        </span>
-        <span class="rating-count">(<%= hotel.getTotalRatings() %> Ratings)</span>
-    </div>
-
-    <!-- ============ Image Gallery: Main + Clickable Thumbnails ============ -->
-    <div class="gallery-main-wrap">
-        <% if (hasImages) { %>
-            <img id="galleryMainImage" src="<%= ctx %>/<%= HtmlUtils.escape(images.get(0)) %>" alt="<%= safeName %>">
-        <% } else { %>
-            <img id="galleryMainImage" src="<%= ctx %>/images/no-image.png" alt="No Image">
-        <% } %>
+<!-- ===== HERO / GALLERY ===== -->
+<section class="detail-hero">
+    <div class="detail-hero-image" style="background-image: url('<%= mainImageUrl %>');">
+        <div class="detail-hero-overlay"></div>
+        <div class="detail-hero-content">
+            <span class="detail-hero-badge"><%= safeType %></span>
+            <h1 class="detail-hero-title"><%= safeName %></h1>
+            <div class="detail-hero-rating">
+                <span class="stars">
+                    <span class="stars-empty">★★★★★</span>
+                    <span class="stars-filled" style="width: <%= ratingPercent %>%">★★★★★</span>
+                </span>
+                <span class="rating-count"><%= hotel.getTotalRatings() %> reviews</span>
+            </div>
+            <div class="detail-hero-meta">
+                <span>📍 <%= safeAddress %></span>
+                <span>💰 <%= hotel.getMinPrice() %> – <%= hotel.getMaxPrice() %> Ks</span>
+            </div>
+        </div>
     </div>
 
     <% if (hasImages && images.size() > 1) { %>
-        <div class="gallery-thumbs">
-            <% for (int i = 0; i < images.size(); i++) { %>
-                <img class="gallery-thumb<%= i == 0 ? " active" : "" %>"
-                     src="<%= ctx %>/<%= HtmlUtils.escape(images.get(i)) %>" alt="<%= safeName %> thumbnail <%= i + 1 %>">
+        <div class="detail-thumbnails">
+            <% for (int i = 0; i < images.size(); i++) {
+                String thumbUrl = HtmlUtils.escape(ImageUtils.resolve(ctx, images.get(i)));
+            %>
+                <img class="detail-thumb<%= i == 0 ? " active" : "" %>"
+                     src="<%= thumbUrl %>"
+                     alt="<%= safeName %> thumbnail <%= i + 1 %>"
+                     data-main="<%= thumbUrl %>">
             <% } %>
         </div>
     <% } %>
+</section>
 
-    <!-- ============ Two-Column Layout: Info (left) + Contact/Rating (right, sticky) ============ -->
-    <div class="detail-grid">
-
-        <div class="detail-info-col">
-
-            <div class="detail-panel">
-                <h3>အခြေခံ အချက်အလက်</h3>
-                <div class="info-row"><span>လိပ်စာ</span><span><%= safeAddress %></span></div>
-                <div class="info-row"><span>Check-in</span><span><%= hotel.getCheckInTime() %></span></div>
-                <div class="info-row"><span>Check-out</span><span><%= hotel.getCheckOutTime() %></span></div>
-                <div class="info-row"><span>အခန်းဈေးနှုန်း</span><span><%= hotel.getMinPrice() %> - <%= hotel.getMaxPrice() %> Ks</span></div>
-            </div>
-
-            <div class="detail-panel">
-                <h3>Amenities</h3>
-                <div class="amenity-chips">
-                    <% if (hotel.isHasWifi()) { %><span class="amenity-chip">📶 WiFi</span><% } %>
-                    <% if (hotel.isHasParking()) { %><span class="amenity-chip">🅿️ Parking</span><% } %>
-                    <% if (hotel.isHasPool()) { %><span class="amenity-chip">🏊 Swimming Pool</span><% } %>
-                    <% if (hotel.isHasGym()) { %><span class="amenity-chip">🏋️ Gym</span><% } %>
-                    <% if (hotel.isHasBreakfast()) { %><span class="amenity-chip">🍳 Breakfast</span><% } %>
+<!-- ===== QUICK INFO BAR ===== -->
+<div class="detail-quick-info">
+    <div class="container">
+        <div class="quick-grid">
+            <div class="quick-item">
+                <span class="quick-icon">🕐</span>
+                <div>
+                    <span class="quick-label">Check‑in</span>
+                    <span class="quick-value"><%= hotel.getCheckInTime() %></span>
                 </div>
             </div>
-
-            <div class="detail-panel">
-                <h3>တည်နေရာ</h3>
-                <div class="map-frame">
-                    <iframe
-                        src="https://maps.google.com/maps?q=<%= hotel.getLatitude() %>,<%= hotel.getLongitude() %>&z=15&output=embed"
-                        width="100%" height="100%" style="border:0;" loading="lazy"
-                        title="<%= safeName %> Location Map">
-                    </iframe>
+            <div class="quick-item">
+                <span class="quick-icon">🕐</span>
+                <div>
+                    <span class="quick-label">Check‑out</span>
+                    <span class="quick-value"><%= hotel.getCheckOutTime() %></span>
                 </div>
             </div>
-
+            <div class="quick-item">
+                <span class="quick-icon">📞</span>
+                <div>
+                    <span class="quick-label">Phone</span>
+                    <span class="quick-value"><%= safePhone %></span>
+                </div>
+            </div>
+            <div class="quick-item">
+                <span class="quick-icon">✉️</span>
+                <div>
+                    <span class="quick-label">Email</span>
+                    <span class="quick-value"><%= safeEmail %></span>
+                </div>
+            </div>
         </div>
+    </div>
+</div>
 
-        <aside class="detail-sidebar">
+<!-- ===== MAIN CONTENT ===== -->
+<main class="detail-main">
+    <div class="container">
+        <div class="detail-grid">
 
-            <div class="detail-panel">
-                <h3>ဆက်သွယ်ရန်</h3>
-                <a class="btn-contact" href="tel:<%= safePhone %>">📞 <%= safePhone %></a>
-                <a class="btn-contact" href="mailto:<%= safeEmail %>">✉️ Email ပို့မည်</a>
+            <!-- ===== LEFT COLUMN ===== -->
+            <div class="detail-content">
 
-                <!-- Google Maps ရဲ့ တရားဝင် Directions URL (api=1&destination=lat,lng) —
-                     API Key မလိုအပ်ဘဲ User ရဲ့ လက်ရှိတည်နေရာကနေ Hotel ဆီ Route ကို
-                     Google Maps App/Website ဖွင့်ပြီး အလိုအလျောက် တွက်ပေးမယ် -->
-                <a class="btn-contact" target="_blank" rel="noopener"
-                   href="https://www.google.com/maps/dir/?api=1&amp;destination=<%= hotel.getLatitude() %>,<%= hotel.getLongitude() %>">
-                   📍 လမ်းကြောင်း ရှာဖွေမည် (Get Directions)
-                </a>
+                <!-- Room Types -->
+                <section class="detail-section">
+                    <h2>Rooms & Suites</h2>
+                    <div class="room-list">
+                        <% if (roomTypes == null || roomTypes.isEmpty()) { %>
+                            <p class="empty-state">No room types available yet.</p>
+                        <% } else {
+                            for (RoomTypeDTO rt : roomTypes) {
+                                String featuresText = (rt.getFeatures() != null && !rt.getFeatures().trim().isEmpty())
+                                        ? HtmlUtils.escape(rt.getFeatures()) : null;
+                                boolean isShortTime = rt.isShortTime();
+                        %>
+                            <div class="room-card">
+                                <div class="room-card-header">
+                                    <span class="room-name">👤 <%= HtmlUtils.escape(rt.getName()) %></span>
+                                    <span class="room-capacity"><%= rt.getCapacity() %> guests</span>
+                                    <span class="room-duration<%= isShortTime ? " short" : "" %>">
+                                        <%= isShortTime ? "⏱ Hourly" : "🌙 Overnight" %>
+                                    </span>
+                                </div>
+                                <% if (featuresText != null) { %>
+                                    <p class="room-desc">ℹ️ <%= featuresText %></p>
+                                <% } %>
+                                <div class="room-footer">
+                                    <span class="room-price"><%= rt.getPricePerNight() %> Ks</span>
+                                </div>
+                            </div>
+                        <%  }
+                        } %>
+                    </div>
+                </section>
+
+                <!-- Amenities -->
+                <section class="detail-section">
+                    <h2>Amenities</h2>
+                    <div class="amenity-grid">
+                        <% if (hotel.isHasWifi()) { %><span class="amenity-pill">📶 WiFi</span><% } %>
+                        <% if (hotel.isHasParking()) { %><span class="amenity-pill">🅿️ Parking</span><% } %>
+                        <% if (hotel.isHasPool()) { %><span class="amenity-pill">🏊 Pool</span><% } %>
+                        <% if (hotel.isHasGym()) { %><span class="amenity-pill">🏋️ Gym</span><% } %>
+                        <% if (hotel.isHasBreakfast()) { %><span class="amenity-pill">🍳 Breakfast</span><% } %>
+                    </div>
+                </section>
+
+                <!-- Map -->
+                <section class="detail-section">
+                    <h2>Location</h2>
+                    <div class="map-wrap">
+                        <iframe
+                            src="<%= embedMapUrl %>"
+                            loading="lazy"
+                            title="<%= safeName %> location map">
+                        </iframe>
+                    </div>
+                    <% if (hasMapUrl) { %>
+                        <a class="map-link" href="<%= safeMapUrl %>" target="_blank" rel="noopener">
+                            🗺️ Open in Google Maps
+                        </a>
+                    <% } %>
+                </section>
+
+                <!-- Feedback -->
+                <section class="detail-section">
+                    <h2>Guest Reviews</h2>
+                    <div class="feedback-list">
+                        <% if (ratings == null || ratings.isEmpty()) { %>
+                            <p class="empty-state">No reviews yet. Be the first!</p>
+                        <% } else {
+                            for (RatingDTO r : ratings) {
+                                StringBuilder starsStr = new StringBuilder();
+                                for (int i = 0; i < r.getStarRating(); i++) { starsStr.append("★"); }
+                                for (int i = r.getStarRating(); i < 5; i++) { starsStr.append("☆"); }
+                        %>
+                            <div class="feedback-item">
+                                <div>
+                                    <div class="feedback-user"><%= HtmlUtils.escape(r.getUsername()) %></div>
+                                    <div class="feedback-date"><%= r.getCreatedAt() %></div>
+                                </div>
+                                <div class="feedback-stars"><%= starsStr.toString() %></div>
+                            </div>
+                        <%  }
+                        } %>
+                    </div>
+                </section>
+
             </div>
 
-            <div class="detail-panel rating-form">
-                <h3>Rating ပေးမည်</h3>
-                <form action="${pageContext.request.contextPath}/UserServlet" method="post">
-                    <input type="hidden" name="action" value="rate">
-                    <input type="hidden" name="hotelId" value="<%= hotel.getHotelId() %>">
+            <!-- ===== RIGHT COLUMN – Sidebar ===== -->
+            <aside class="detail-sidebar">
 
-                    <div class="star-rating-input">
-                        <input type="radio" id="star5" name="starRating" value="5"><label for="star5" title="5 stars">★</label>
-                        <input type="radio" id="star4" name="starRating" value="4"><label for="star4" title="4 stars">★</label>
-                        <input type="radio" id="star3" name="starRating" value="3"><label for="star3" title="3 stars">★</label>
-                        <input type="radio" id="star2" name="starRating" value="2"><label for="star2" title="2 stars">★</label>
-                        <input type="radio" id="star1" name="starRating" value="1"><label for="star1" title="1 star">★</label>
+                <!-- Contact Card -->
+                <div class="sidebar-card">
+                    <h3>Contact</h3>
+                    <a class="sidebar-btn" href="tel:<%= safePhone %>">📞 Call</a>
+                    <a class="sidebar-btn" href="mailto:<%= safeEmail %>">✉️ Email</a>
+                    <a class="sidebar-btn" id="directionsBtn"
+                       target="_blank" rel="noopener"
+                       href="<%= hasMapUrl ? safeMapUrl : "https://www.google.com/maps/search/?api=1&query=" + URLEncoder.encode(hotel.getAddress() + ", Pathein, Myanmar", StandardCharsets.UTF_8) %>"
+                       data-dest-address="<%= HtmlUtils.escape(hotel.getAddress()) %>"
+                       data-fallback-url="<%= hasMapUrl ? safeMapUrl : "https://www.google.com/maps/search/?api=1&query=" + URLEncoder.encode(hotel.getAddress() + ", Pathein, Myanmar", StandardCharsets.UTF_8) %>">
+                        📍 Directions
+                    </a>
+                </div>
+
+                <!-- Rating Widget -->
+                <div class="sidebar-card rating-widget" id="ratingWidget"
+                     data-context-path="<%= ctx %>"
+                     data-hotel-id="<%= hotel.getHotelId() %>"
+                     data-my-rating="<%= myRating != null ? myRating : 0 %>">
+                    <h3>Rate this Stay</h3>
+
+                    <div class="star-row" id="starRatingInput">
+                        <button type="button" class="star-btn" data-value="1" aria-label="1 star">★</button>
+                        <button type="button" class="star-btn" data-value="2" aria-label="2 stars">★</button>
+                        <button type="button" class="star-btn" data-value="3" aria-label="3 stars">★</button>
+                        <button type="button" class="star-btn" data-value="4" aria-label="4 stars">★</button>
+                        <button type="button" class="star-btn" data-value="5" aria-label="5 stars">★</button>
                     </div>
 
-                    <button type="submit">Rating တင်မည်</button>
-                </form>
-            </div>
+                    <p class="rating-status" id="ratingStatus">
+                        <% if (myRating != null) { %>
+                            ✓ You rated <%= myRating %> stars.
+                        <% } else { %>
+                            Tap a star, then Confirm.
+                        <% } %>
+                    </p>
 
-        </aside>
+                    <button type="button" class="btn-confirm" id="confirmRatingBtn" style="display:none;">✓ Confirm</button>
+                    <button type="button" class="btn-reset" id="cancelRatingBtn" style="display:none;">✕ Reset</button>
+                </div>
 
+            </aside>
+
+        </div>
     </div>
-
 </main>
 
-<footer>
-    <p>&copy; 2026 Pathein Hotel &amp; Guest House Information System</p>
+<!-- ===== FOOTER ===== -->
+<footer class="footer">
+    <div class="container">
+        <p>&copy; 2026 Pathein Hotel &amp; Guest House Information System</p>
+        <p class="footer-tagline">Discover Pathein — Stay with Us</p>
+    </div>
 </footer>
 
 <script src="${pageContext.request.contextPath}/js/script.js"></script>

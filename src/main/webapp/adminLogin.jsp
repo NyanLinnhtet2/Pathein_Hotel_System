@@ -3,6 +3,11 @@
     // AdminServlet ရဲ့ handleLogin() method က Login မအောင်မြင်ရင် ဒီ Attribute ကို
     // setAttribute() လုပ်ပြီး forward() ဖြင့် ဒီ Page ဆီ ပြန်ပို့ပေးမှာ ဖြစ်ပါတယ်
     String loginError = (String) request.getAttribute("loginError");
+
+    // Admin Login ကို AuthServlet (Unified Login Form) ကနေ တစ်ခုတည်း
+    // သွားအောင် ပြောင်းလိုက်ပြီမို့ ဒီ URL ကို ဟောင်းကျန်နေခဲ့ရင်တောင်
+    // AuthServlet ဆီ ပြန်ညွှန်းပေးလိုက်ပါတယ်
+    response.sendRedirect(request.getContextPath() + "/AuthServlet");
 %>
 <!DOCTYPE html>
 <html lang="my">

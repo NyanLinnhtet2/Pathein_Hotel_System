@@ -12,34 +12,47 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Error - Pathein Hotel &amp; Guest House</title>
+    <title>Error - Pathein Hotel</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="${pageContext.request.contextPath}/css/style.css">
 </head>
 <body class="error-page">
 
-<header class="site-header">
+<!-- ===== HEADER (Modern) ===== -->
+<header class="header">
     <div class="container">
-        <h1>Pathein <span>Hotel &amp; Guest House</span></h1>
-        <nav>
-            <a href="${pageContext.request.contextPath}/index.jsp">Home</a>
+        <a href="${pageContext.request.contextPath}/index.jsp" class="logo">
+            <span class="logo-icon">✦</span>
+            Pathein<span>Hotel</span>
+        </a>
+        <nav class="nav">
+            <a href="${pageContext.request.contextPath}/index.jsp" class="nav-link">Home</a>
         </nav>
     </div>
 </header>
 
+<!-- ===== MAIN CONTENT ===== -->
 <main class="error-wrap">
     <div class="error-card">
         <div class="error-icon">⚠️</div>
-        <h2>စနစ်ခေတ္တချို့ယွင်းနေပါသည်</h2>
+        <h2>Something Went Wrong</h2>
         <p class="error-detail"><%= errorMessage %></p>
-        <p class="error-hint">RMI Server နှင့် MySQL Database များ Run ထားခြင်း ရှိ/မရှိ စစ်ဆေးပြီး ခဏနေမှ ပြန်ကြိုးစားပါ။</p>
-        <a class="btn-home" href="${pageContext.request.contextPath}/index.jsp">Home သို့ ပြန်သွားရန်</a>
+        <p class="error-hint">
+            Please check that the RMI Server and MySQL Database are running, then try again.
+        </p>
+        <a class="btn-home" href="${pageContext.request.contextPath}/index.jsp">
+            ← Back to Home
+        </a>
     </div>
 </main>
 
-<footer>
-    <p>&copy; 2026 Pathein Hotel &amp; Guest House Information System</p>
+<!-- ===== FOOTER ===== -->
+<footer class="footer">
+    <div class="container">
+        <p>&copy; 2026 Pathein Hotel &amp; Guest House Information System</p>
+        <p class="footer-tagline">Discover Pathein — Stay with Us</p>
+    </div>
 </footer>
 
 <script src="${pageContext.request.contextPath}/js/script.js"></script>

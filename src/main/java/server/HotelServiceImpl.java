@@ -2,6 +2,8 @@ package server;
 
 import common.HotelDTO;
 import common.HotelService;
+import common.RatingDTO;
+import common.UserDTO;
 
 import java.math.BigDecimal;
 import java.rmi.RemoteException;
@@ -9,29 +11,19 @@ import java.rmi.server.UnicastRemoteObject;
 import java.sql.SQLException;
 import java.util.List;
 
-/**
- * HotelServiceImpl
- * -----------------------------------------------------------------
- * common.HotelService Interface ရဲ့ Method အားလုံးကို "တကယ်" Implement
- * လုပ်တဲ့ Class ပါ။ ဒါက RMI Remote Object ဖြစ်တဲ့အတွက်
- * UnicastRemoteObject ကို Extend လုပ်ရပါတယ် (RMI Runtime က ဒီ Object ကို
- * Network ကနေတဆင့် Client ဆီ ခေါ်သုံးနိုင်ဖို့ Stub ကို Auto ဖန်တီးပေးမှာပါ)။
- *
- * Business Logic (SQL) ကို ဒီ Class ထဲမှာ တိုက်ရိုက်မရေးဘဲ HotelDAO ဆီကို
- * လွှဲပေးထားပါတယ် — Section ၅ ရဲ့ "Error Handling" Requirement အတိုင်း
- * SQLException တွေကို ဒီနေရာမှာ catch လုပ်ပြီး RemoteException အဖြစ်
- * ပြန်ပြောင်း Throw လုပ်ပါတယ် (Client ဘက်က "စနစ်ခေတ္တချို့ယွင်းနေပါသည်"
- * ဟု ဖမ်းယူပြသနိုင်ဖို့)။
- */
 public class HotelServiceImpl extends UnicastRemoteObject implements HotelService {
 
     private static final long serialVersionUID = 1L;
 
+    // RMI Object Export အတွက် Fixed Port — Firewall Rule ရေးလွယ်အောင်
+    // (Random Port ဆိုရင် Server Run တိုင်း Port ကွဲသွားမှာမို့ Firewall
+    // Rule ကို အမြဲ ပြင်ရလိမ့်မယ်)
+    private static final int RMI_OBJECT_PORT = 1100;
+
     private HotelDAO hotelDAO;
 
-    // Constructor: UnicastRemoteObject ကြောင့် RemoteException ကို Throw လုပ်ရပါမယ်
     public HotelServiceImpl() throws RemoteException {
-        super();
+        super(RMI_OBJECT_PORT);
         hotelDAO = new HotelDAO();
     }
 
@@ -67,22 +59,62 @@ public class HotelServiceImpl extends UnicastRemoteObject implements HotelServic
     }
 
     @Override
-    public boolean addRating(int hotelId, int starRating) throws RemoteException {
+    public UserDTO registerCustomer(String username, String email, String password) throws RemoteException {
         try {
-            return hotelDAO.addRating(hotelId, starRating);
+            return hotelDAO.registerCustomer(username, email, password);
         } catch (SQLException e) {
             e.printStackTrace();
-            throw new RemoteException("Database Error (addRating): " + e.getMessage(), e);
+            throw new RemoteException("Database Error (registerCustomer): " + e.getMessage(), e);
         }
     }
 
     @Override
-    public boolean adminLogin(String username, String password) throws RemoteException {
+    public UserDTO loginUser(String username, String password) throws RemoteException {
         try {
-            return hotelDAO.adminLogin(username, password);
+            return hotelDAO.loginUser(username, password);
         } catch (SQLException e) {
             e.printStackTrace();
-            throw new RemoteException("Database Error (adminLogin): " + e.getMessage(), e);
+            throw new RemoteException("Database Error (loginUser): " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public Integer getUserRatingForHotel(int userId, int hotelId) throws RemoteException {
+        try {
+            return hotelDAO.getUserRatingForHotel(userId, hotelId);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            throw new RemoteException("Database Error (getUserRatingForHotel): " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public boolean addOrUpdateRating(int hotelId, int userId, int starRating) throws RemoteException {
+        try {
+            return hotelDAO.addOrUpdateRating(hotelId, userId, starRating);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            throw new RemoteException("Database Error (addOrUpdateRating): " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public boolean cancelRating(int hotelId, int userId) throws RemoteException {
+        try {
+            return hotelDAO.cancelRating(hotelId, userId);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            throw new RemoteException("Database Error (cancelRating): " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public List<RatingDTO> getRatingsForHotel(int hotelId) throws RemoteException {
+        try {
+            return hotelDAO.getRatingsForHotel(hotelId);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            throw new RemoteException("Database Error (getRatingsForHotel): " + e.getMessage(), e);
         }
     }
 
