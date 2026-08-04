@@ -30,7 +30,7 @@ import java.rmi.registry.Registry;
 public class RMIServer {
 
     // TODO: ipconfig ကနေ ရလာတဲ့ ခင်ဗျားရဲ့ Local IPv4 Address ကို ဒီနေရာမှာ ပြောင်းထည့်ပါ
-    private static final String SERVER_IP = "10.143.147.69";
+	private static final String SERVER_IP = "10.72.173.69";
 
     public static void main(String[] args) {
         try {

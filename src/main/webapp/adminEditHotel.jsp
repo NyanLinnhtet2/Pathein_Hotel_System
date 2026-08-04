@@ -65,7 +65,6 @@
 <!-- ===== MAIN CONTENT ===== -->
 <main class="form-main">
 
-   
     <h2>Edit: <%= HtmlUtils.escape(hotel.getName()) %></h2>
 
     <form class="hotel-form" action="${pageContext.request.contextPath}/AdminServlet" method="post" enctype="multipart/form-data">
@@ -181,9 +180,9 @@
                             <label>Features (Optional)</label>
                             <input type="text" name="roomFeatures[]" value="<%= featuresVal %>" placeholder="e.g. Extra bed available">
                         </div>
-         				<div class="room-field-remove">
-                        <button type="button" class="btn-remove-room" onclick="removeRoomTypeRow(this)">✕ Remove</button>
-                    </div>
+                        <div class="room-field-remove">
+                            <button type="button" class="btn-remove-room" onclick="removeRoomTypeRow(this)">✕ Remove</button>
+                        </div>
                     </div>
                 <%
                         }

@@ -16,6 +16,7 @@ document.addEventListener("DOMContentLoaded", function () {
     initHotelTypeAware();
     initDirectionsButton();
     initStickySearch();
+    initAdminTypeFilter();
 });
 
 /* ---------------------------------------------------------------------
@@ -693,4 +694,36 @@ function initStickySearch() {
     });
 
     window.addEventListener('load', checkSticky);
+}
+
+/* ---------------------------------------------------------------------
+   10. Admin Dashboard — Type Filter (Hotel / Guest House)
+   --------------------------------------------------------------------- */
+function initAdminTypeFilter() {
+    var filterEl = document.getElementById("adminTypeFilter");
+    if (!filterEl) {
+        return;
+    }
+
+    var rows = document.querySelectorAll("#hotelTableBody tr[data-type]");
+    var countEl = document.getElementById("tableCount");
+    var emptyRow = document.getElementById("adminEmptyFilterRow");
+
+    filterEl.addEventListener("change", function () {
+        var selectedType = filterEl.value;
+        var visibleCount = 0;
+
+        rows.forEach(function (row) {
+            var visible = !selectedType || row.getAttribute("data-type") === selectedType;
+            row.style.display = visible ? "" : "none";
+            if (visible) { visibleCount++; }
+        });
+
+        if (countEl) {
+            countEl.textContent = visibleCount + " items";
+        }
+        if (emptyRow) {
+            emptyRow.style.display = (visibleCount === 0 && rows.length > 0) ? "" : "none";
+        }
+    });
 }

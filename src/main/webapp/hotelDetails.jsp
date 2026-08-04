@@ -9,6 +9,11 @@
 <%@ page import="java.net.URLEncoder" %>
 <%@ page import="java.nio.charset.StandardCharsets" %>
 <%
+    // ------------------------------------------------------------------
+    // UserServlet.handleDetail() ဟာ request attribute "hotel"/"myRating"/
+    // "ratings" ကို set ပြီး ဒီ Page ဆီ forward() လုပ်ပေးမှာ ဖြစ်ပါတယ်။
+    // Direct URL Access (Attribute မရှိ) ဆို Home ဆီ ပြန်ပို့ပါမည်။
+    // ------------------------------------------------------------------
     HotelDTO hotel = (HotelDTO) request.getAttribute("hotel");
 
     if (hotel == null) {
@@ -31,15 +36,30 @@
     String safePhone = HtmlUtils.escape(hotel.getPhone());
     String safeEmail = HtmlUtils.escape(hotel.getEmail());
 
+    // ImageUtils.resolve() ဖြင့် Local Upload Path ("images/xxx.jpg") /
+    // External URL ("https://...") နှစ်မျိုးလုံးကို မှန်ကန်စွာ ကိုင်တွယ်
     String mainImageUrl = HtmlUtils.escape(
             ImageUtils.resolve(ctx, hasImages ? images.get(0) : null));
 
     boolean hasMapUrl = hotel.getGoogleMapsUrl() != null && !hotel.getGoogleMapsUrl().trim().isEmpty();
     String safeMapUrl = hasMapUrl ? HtmlUtils.escape(hotel.getGoogleMapsUrl()) : "";
 
+    // Map Embed URL — google_maps_url (Share Link) ကို iframe ထဲ Embed လို့
+    // မရပါ (Google Security Policy) — Address Text ကနေ output=embed Query
+    // သီးသန့် ဆောက်ပြီး Embed အတွက်သာ သုံးမည်
     String embedMapUrl = "https://maps.google.com/maps?q=" +
             URLEncoder.encode(hotel.getAddress() + ", Pathein, Myanmar", StandardCharsets.UTF_8) +
             "&z=15&output=embed";
+
+    // "Get Directions" Button ရဲ့ href နှင့် data-fallback-url နှစ်ခုစလုံးမှာ
+    // တူညီတဲ့ Fallback URL ကို သုံးမှာဖြစ်လို့ တစ်ခါတည်း တွက်ချက်ပြီး
+    // Local Variable ထဲ သိမ်းထားမယ် (ယခင်က Attribute ၂ ခုစီမှာ ထပ်တူ
+    // ထပ်တွက်နေခဲ့ — Google Maps URL မရှိတဲ့ Hotel များအတွက် Search Query
+    // Fallback)
+    String directionsFallbackUrl = hasMapUrl
+            ? safeMapUrl
+            : "https://www.google.com/maps/search/?api=1&query="
+                    + URLEncoder.encode(hotel.getAddress() + ", Pathein, Myanmar", StandardCharsets.UTF_8);
 
     Object loggedInObj = session.getAttribute("loggedInUser");
     UserDTO loggedInUser = (loggedInObj instanceof UserDTO) ? (UserDTO) loggedInObj : null;
@@ -251,9 +271,9 @@
                     <a class="sidebar-btn" href="mailto:<%= safeEmail %>">✉️ Email</a>
                     <a class="sidebar-btn" id="directionsBtn"
                        target="_blank" rel="noopener"
-                       href="<%= hasMapUrl ? safeMapUrl : "https://www.google.com/maps/search/?api=1&query=" + URLEncoder.encode(hotel.getAddress() + ", Pathein, Myanmar", StandardCharsets.UTF_8) %>"
+                       href="<%= directionsFallbackUrl %>"
                        data-dest-address="<%= HtmlUtils.escape(hotel.getAddress()) %>"
-                       data-fallback-url="<%= hasMapUrl ? safeMapUrl : "https://www.google.com/maps/search/?api=1&query=" + URLEncoder.encode(hotel.getAddress() + ", Pathein, Myanmar", StandardCharsets.UTF_8) %>">
+                       data-fallback-url="<%= directionsFallbackUrl %>">
                         📍 Directions
                     </a>
                 </div>

@@ -5,6 +5,13 @@
 <%@ page import="common.HtmlUtils" %>
 <%@ page import="common.ImageUtils" %>
 <%
+    // ------------------------------------------------------------------
+    // Home Page — UserServlet.handleList()/handleSearch() ကနေ Forward
+    // ဖြင့် "hotels" Attribute ကို ရရှိမည်။ Tomcat ရဲ့ welcome-file-list
+    // ကြောင့် ဒီ Page ကို Direct URL (/index.jsp) ဖြင့်လည်း ဝင်ရောက်နိုင်
+    // သေးလို့ (Servlet ကနေ Forward မဟုတ်ဘဲ) hotels Attribute Null ဖြစ်
+    // တတ်ပါသည် — အောက်ပါ Auto-redirect Script က ဒီ Case ကို ကိုင်တွယ်မည်
+    // ------------------------------------------------------------------
     List<HotelDTO> hotels = (List<HotelDTO>) request.getAttribute("hotels");
     String searchError = (String) request.getAttribute("searchError");
     String ctx = request.getContextPath();
@@ -150,9 +157,8 @@
                             <span class="rating-count">(<%= hotel.getTotalRatings() %>)</span>
                         </div>
                         <div class="card-price">
-                            <span class="price-amount"><%= hotel.getMinPrice() %> – <%= hotel.getMaxPrice() %></span>
-                            <span class="price-currency">Ks</span>
-                        </div>
+    						<span class="price-amount"><%= HtmlUtils.escape(hotel.getAddress()) %></span>
+						</div>
                         <a href="${pageContext.request.contextPath}/UserServlet?action=detail&amp;hotelId=<%= hotel.getHotelId() %>" 
                            class="btn-detail">View Details →</a>
                     </div>
@@ -176,9 +182,13 @@
 
 <script src="${pageContext.request.contextPath}/js/script.js"></script>
 
-<!-- 
-    ☝️ ဒီနေရာမှာ Auto-Redirect လုပ်ဖို့ JS ထည့်ထားပါတယ်။
-    စာမျက်နှာကို တိုက်ရိုက်ဝင်လာရင် (data မရှိရင်) Servlet ကို အလိုအလျောက် ခေါ်သွားမယ်။
+<!--
+    ============ Direct-visit Fallback ============
+    welcome-file-list ကြောင့် ဒီ Page ကို UserServlet ကနေ Forward
+    မဟုတ်ဘဲ တိုက်ရိုက် ဝင်လာနိုင်တာမို့ (ဥပမာ Bookmark, Browser History)
+    ဒီလို Case မှာ "hotels" Attribute Null ဖြစ်နေမည် — ဒီအခါ
+    UserServlet?action=search ဆီ တစ်ခါတည်း Redirect ပြန်လွှဲပေးပြီး
+    Hotel List ကို Server-side ကနေ ပုံမှန် ရယူပေးမည်
 -->
 <script>
     document.addEventListener('DOMContentLoaded', function() {

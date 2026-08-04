@@ -14,6 +14,30 @@
     List<HotelDTO> hotels = (List<HotelDTO>) request.getAttribute("hotels");
     String message = (String) request.getAttribute("message");
     String ctx = request.getContextPath();
+
+    // ------------------------------------------------------------------
+    // Dashboard Stat Card ၄ ခု (Total Properties / Avg. Rating /
+    // Total Reviews / Hotel-vs-GuestHouse) အတွက် တွက်ချက်မှုများကို
+    // Loop တစ်ခုတည်းအောက် ပေါင်းစည်းထားသည် — Card တစ်ခုချင်းစီအတွက်
+    // သီးခြား Loop မလှည့်တော့ပါ
+    // ------------------------------------------------------------------
+    double avgRating = 0;
+    int totalRatings = 0;
+    int hotelCount = 0;
+    int guestHouseCount = 0;
+
+    if (hotels != null && !hotels.isEmpty()) {
+        for (HotelDTO h : hotels) {
+            avgRating += h.getAverageRating();
+            totalRatings += h.getTotalRatings();
+            if ("Hotel".equals(h.getType())) {
+                hotelCount++;
+            } else {
+                guestHouseCount++;
+            }
+        }
+        avgRating = avgRating / hotels.size();
+    }
 %>
 <!DOCTYPE html>
 <html lang="my">
@@ -66,20 +90,7 @@
         <div class="stat-card">
             <span class="stat-icon">⭐</span>
             <div>
-                <span class="stat-number">
-                    <% 
-                        double avgRating = 0;
-                        int totalRatings = 0;
-                        if (hotels != null && !hotels.isEmpty()) {
-                            for (HotelDTO h : hotels) {
-                                avgRating += h.getAverageRating();
-                                totalRatings += h.getTotalRatings();
-                            }
-                            avgRating = avgRating / hotels.size();
-                        }
-                    %>
-                    <%= String.format("%.1f", avgRating) %>
-                </span>
+                <span class="stat-number"><%= String.format("%.1f", avgRating) %></span>
                 <span class="stat-label">Avg. Rating</span>
             </div>
         </div>
@@ -93,19 +104,7 @@
         <div class="stat-card">
             <span class="stat-icon">🏷️</span>
             <div>
-                <span class="stat-number">
-                    <% 
-                        int hotelCount = 0;
-                        int guestHouseCount = 0;
-                        if (hotels != null) {
-                            for (HotelDTO h : hotels) {
-                                if ("Hotel".equals(h.getType())) hotelCount++;
-                                else guestHouseCount++;
-                            }
-                        }
-                    %>
-                    <%= hotelCount %> / <%= guestHouseCount %>
-                </span>
+                <span class="stat-number"><%= hotelCount %> / <%= guestHouseCount %></span>
                 <span class="stat-label">Hotels / Guest Houses</span>
             </div>
         </div>
@@ -113,9 +112,16 @@
 
     <div class="table-container">
         <div class="table-header">
-            <h2>All Properties</h2>
-            <span class="table-count"><%= (hotels != null) ? hotels.size() : 0 %> items</span>
-        </div>
+    		<h2>All Properties</h2>
+    			<div style="display:flex; align-items:center; gap:12px;">
+        			<select id="adminTypeFilter" class="type-filter-select">
+            			<option value="">All Types</option>
+            			<option value="Hotel">Hotel</option>
+           				<option value="Guest House">Guest House</option>
+        		</select>
+        <span class="table-count" id="tableCount"><%= (hotels != null) ? hotels.size() : 0 %> items</span>
+    </div>
+</div>
 
         <div class="table-wrap">
             <table class="dashboard-table">
@@ -129,7 +135,7 @@
                         <th class="actions-col">Actions</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="hotelTableBody">
                     <% if (hotels == null || hotels.isEmpty()) { %>
                         <tr>
                             <td colspan="6" class="empty-row">
@@ -144,7 +150,7 @@
                                     ? hotel.getImagePaths().get(0) : null;
                             String imageUrl = HtmlUtils.escape(ImageUtils.resolve(ctx, firstImagePath));
                     %>
-                        <tr>
+                        <tr data-type="<%= HtmlUtils.escape(hotel.getType()) %>">
                             <td class="image-cell">
                                 <img class="row-thumb" src="<%= imageUrl %>" alt="<%= HtmlUtils.escape(hotel.getName()) %>">
                             </td>
@@ -161,14 +167,14 @@
                             </td>
                             <td class="rating-cell" data-label="Rating">
                                 <span class="rating-stars">
-                                    <% 
-                                        double avg = hotel.getAverageRating();
-                                        int fullStars = (int) Math.floor(avg);
+                                    <%
+                                        double rowAvg = hotel.getAverageRating();
+                                        int fullStars = (int) Math.floor(rowAvg);
                                         for (int i = 0; i < fullStars; i++) { out.print("★"); }
                                         for (int i = fullStars; i < 5; i++) { out.print("☆"); }
                                     %>
                                 </span>
-                                <span class="rating-number"><%= String.format("%.1f", avg) %></span>
+                                <span class="rating-number"><%= String.format("%.1f", rowAvg) %></span>
                                 <span class="rating-count">(<%= hotel.getTotalRatings() %>)</span>
                             </td>
                             <td class="actions-cell" data-label="Actions">
@@ -183,7 +189,14 @@
                             </td>
                         </tr>
                     <%  }
-                    } %>
+                    %>
+                        <tr id="adminEmptyFilterRow" style="display:none;">
+                            <td colspan="6" class="empty-row">
+                                <span class="empty-icon">🏨</span>
+                                <p>ဒီ Type နဲ့ ကိုက်ညီတဲ့ Property မရှိပါ။</p>
+                            </td>
+                        </tr>
+                    <% } %>
                 </tbody>
             </table>
         </div>
