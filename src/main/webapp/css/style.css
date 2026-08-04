@@ -1771,6 +1771,8 @@ ul { list-style: none; }
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
     padding: 20px 24px;
     border-bottom: 1px solid var(--color-border);
 }
@@ -1778,6 +1780,29 @@ ul { list-style: none; }
     font-size: 1.1rem;
     font-weight: 700;
     color: var(--color-primary);
+}
+.admin-dashboard-page .table-header-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.admin-dashboard-page .type-filter-select {
+    font-family: var(--font-main);
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--color-primary);
+    padding: 8px 14px;
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-white);
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+.admin-dashboard-page .type-filter-select:focus {
+    border-color: var(--color-accent);
+    outline: none;
+    box-shadow: 0 0 0 4px rgba(212, 163, 115, 0.12);
 }
 .admin-dashboard-page .table-count {
     font-size: 0.8rem;
@@ -1904,6 +1929,7 @@ ul { list-style: none; }
     display: inline-block;
     white-space: nowrap;
 }
+
 .admin-dashboard-page .btn-edit {
     background: var(--color-primary);
     color: var(--color-white);
@@ -1956,6 +1982,28 @@ ul { list-style: none; }
     color: var(--color-primary);
 }
 
+.admin-dashboard-page .btn-view {
+    font-family: var(--font-main);
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 6px 16px;
+    border-radius: 50px;
+    border: 1.5px solid var(--color-primary);
+    background: transparent;
+    color: var(--color-primary);
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-decoration: none;
+    display: inline-block;
+    white-space: nowrap;
+}
+.admin-dashboard-page .btn-view:hover {
+    background: var(--color-primary);
+    color: var(--color-white);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 16px rgba(26, 42, 58, 0.2);
+}
+
 /* =====================================================================
    ADMIN DASHBOARD — Mobile Card Layout (Table → Cards)
    ===================================================================== */
@@ -1998,6 +2046,20 @@ ul { list-style: none; }
     }
     .admin-dashboard-page .stat-number {
         font-size: 1.2rem;
+    }
+
+    /* ---- Table Header (heading + filter dropdown) ---- */
+    .admin-dashboard-page .table-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+    .admin-dashboard-page .table-header-controls {
+        width: 100%;
+        justify-content: space-between;
+    }
+    .admin-dashboard-page .type-filter-select {
+        flex: 1;
     }
 
     /* ---- Table → Cards ----
@@ -2110,7 +2172,8 @@ ul { list-style: none; }
     .admin-dashboard-page .dashboard-table .actions-cell::before {
         align-self: flex-start;
     }
-
+	
+	.admin-dashboard-page .btn-view,
     .admin-dashboard-page .btn-edit,
     .admin-dashboard-page .btn-delete {
         width: 100%;
@@ -2163,6 +2226,11 @@ ul { list-style: none; }
     }
     .admin-dashboard-page .stat-label {
         font-size: 0.55rem;
+    }
+
+    .admin-dashboard-page .type-filter-select {
+        font-size: 0.8rem;
+        padding: 7px 12px;
     }
 
     .admin-dashboard-page .dashboard-table tbody tr {

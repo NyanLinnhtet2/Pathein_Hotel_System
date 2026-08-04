@@ -112,12 +112,12 @@
 
     <div class="table-container">
         <div class="table-header">
-    		<h2>All Properties</h2>
-    			<div style="display:flex; align-items:center; gap:12px;">
+    		<h2 id="tableHeading">All Properties</h2>
+    			<div class="table-header-controls">
         			<select id="adminTypeFilter" class="type-filter-select">
-            			<option value="">All Types</option>
+            			<option value="">All Properties</option>
             			<option value="Hotel">Hotel</option>
-           				<option value="Guest House">Guest House</option>
+            			<option value="Guest House">Guest House</option>
         		</select>
         <span class="table-count" id="tableCount"><%= (hotels != null) ? hotels.size() : 0 %> items</span>
     </div>
@@ -178,15 +178,18 @@
                                 <span class="rating-count">(<%= hotel.getTotalRatings() %>)</span>
                             </td>
                             <td class="actions-cell" data-label="Actions">
-                                <a class="btn-edit" href="${pageContext.request.contextPath}/AdminServlet?action=edit&amp;hotelId=<%= hotel.getHotelId() %>">
-                                    Edit
-                                </a>
-                                <form class="delete-form" action="${pageContext.request.contextPath}/AdminServlet" method="post">
-                                    <input type="hidden" name="action" value="delete">
-                                    <input type="hidden" name="hotelId" value="<%= hotel.getHotelId() %>">
-                                    <button type="submit" class="btn-delete">Delete</button>
-                                </form>
-                            </td>
+    <a class="btn-view" href="${pageContext.request.contextPath}/AdminServlet?action=view&amp;hotelId=<%= hotel.getHotelId() %>">
+        View
+    </a>
+    <a class="btn-edit" href="${pageContext.request.contextPath}/AdminServlet?action=edit&amp;hotelId=<%= hotel.getHotelId() %>">
+        Edit
+    </a>
+    <form class="delete-form" action="${pageContext.request.contextPath}/AdminServlet" method="post">
+        <input type="hidden" name="action" value="delete">
+        <input type="hidden" name="hotelId" value="<%= hotel.getHotelId() %>">
+        <button type="submit" class="btn-delete">Delete</button>
+    </form>
+</td>
                         </tr>
                     <%  }
                     %>

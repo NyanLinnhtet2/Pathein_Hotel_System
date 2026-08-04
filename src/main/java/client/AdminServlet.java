@@ -25,6 +25,7 @@ import java.sql.Time;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import common.RatingDTO;
 
 /**
  * AdminServlet
@@ -108,6 +109,9 @@ public class AdminServlet extends HttpServlet {
 
         try {
             switch (action) {
+            	case "view":
+            		handleViewHotel(req, resp);
+            		break;
                 case "edit":
                     handleEditForm(req, resp);
                     break;
@@ -148,7 +152,33 @@ public class AdminServlet extends HttpServlet {
 
         req.getRequestDispatcher("adminDashboard.jsp").forward(req, resp);
     }
+    
+    private void handleViewHotel(HttpServletRequest req, HttpServletResponse resp)
+            throws RemoteException, ServletException, IOException {
 
+        if (!isLoggedInAsAdmin(req)) {
+            resp.sendRedirect(req.getContextPath() + "/AuthServlet");
+            return;
+        }
+
+        int hotelId = Integer.parseInt(req.getParameter("hotelId"));
+        HotelService service = RMIConnector.getHotelService();
+        HotelDTO hotel = service.getHotelById(hotelId);
+
+        if (hotel == null) {
+            resp.sendRedirect(req.getContextPath() + "/AdminServlet?action=dashboard");
+            return;
+        }
+
+        // NOTE: HotelService interface ထဲက Rating fetch method name
+        // မတူရင် (ဥပမာ getRatingsForHotel / findRatingsByHotelId စသည်)
+        // ဒီနေရာကို အလိုက်သင့် ပြောင်းပေးပါ
+        List<RatingDTO> ratings = service.getRatingsForHotel(hotelId);
+
+        req.setAttribute("hotel", hotel);
+        req.setAttribute("ratings", ratings);
+        req.getRequestDispatcher("adminViewHotel.jsp").forward(req, resp);
+    }
     private void handleEditForm(HttpServletRequest req, HttpServletResponse resp)
             throws RemoteException, ServletException, IOException {
 
