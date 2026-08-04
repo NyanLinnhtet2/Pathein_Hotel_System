@@ -318,7 +318,7 @@ ul { list-style: none; }
    ===================================================================== */
 .search-wrapper {
     position: sticky;
-    top: 74px;
+    top: calc(var(--header-height, 74px) + 0px);
     z-index: 50;
     max-width: 920px;
     margin: -60px auto 0;
@@ -406,6 +406,11 @@ ul { list-style: none; }
     background: var(--color-primary-light);
     transform: translateY(-3px);
     box-shadow: 0 12px 30px rgba(26, 42, 58, 0.25);
+}
+
+/* ---- Mobile Search Toggle Icon — Desktop မှာ Hidden ---- */
+.search-toggle-btn {
+    display: none;
 }
 
 /* ---------- HOTEL GRID ---------- */
@@ -617,6 +622,47 @@ ul { list-style: none; }
     letter-spacing: 1px;
 }
 
+/* ---------- SCROLL TO TOP ---------- */
+.scroll-top-btn {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--color-primary);
+    color: var(--color-accent);
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: var(--shadow-lg);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(16px);
+    transition: opacity 0.3s ease, transform 0.3s ease, background 0.3s ease, visibility 0.3s ease;
+    z-index: 90;
+}
+.scroll-top-btn.visible {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+.scroll-top-btn:hover {
+    background: var(--color-primary-light);
+    transform: translateY(-4px);
+}
+
+@media (max-width: 480px) {
+    .scroll-top-btn {
+        right: 16px;
+        bottom: 16px;
+        width: 42px;
+        height: 42px;
+    }
+}
+
 /* =====================================================================
    INDEX RESPONSIVE
    ===================================================================== */
@@ -654,18 +700,68 @@ ul { list-style: none; }
     .hero-subtitle {
         font-size: 1rem;
     }
+
+    /* ---- Search Wrapper: Icon-only Collapsed Form ---- */
     .search-wrapper {
-        top: 66px;
+        top: var(--header-height, 66px);
         margin-top: -40px;
         padding: 0 16px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
     }
+
+    .search-toggle-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 50px;
+        height: 50px;
+        border-radius: 50%;
+        background: var(--color-primary);
+        color: var(--color-white);
+        border: none;
+        box-shadow: var(--shadow-lg);
+        cursor: pointer;
+        font-size: 1.25rem;
+        transition: all var(--transition);
+        flex-shrink: 0;
+    }
+    .search-toggle-btn:hover {
+        background: var(--color-primary-light);
+        transform: scale(1.06);
+    }
+    .search-toggle-btn.active {
+        background: var(--color-accent);
+        color: var(--color-primary);
+    }
+
     .search-wrapper .search-form {
-        padding: 20px 18px;
+        width: 100%;
+        max-height: 0;
+        opacity: 0;
+        overflow: hidden;
+        padding: 0 18px;
+        margin-top: 0;
         border-radius: var(--radius-sm);
+        pointer-events: none;
+        transition: max-height 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+                    opacity 0.25s ease,
+                    padding 0.35s ease,
+                    margin-top 0.35s ease;
     }
-    .search-wrapper.is-stuck .search-form {
-        padding: 12px 14px;
+
+    .search-wrapper.search-open .search-form {
+        max-height: 600px;
+        opacity: 1;
+        padding: 20px 18px;
+        margin-top: 12px;
+        pointer-events: auto;
     }
+    .search-wrapper.search-open.is-stuck .search-form {
+        padding: 14px 14px;
+    }
+
     .search-grid {
         grid-template-columns: 1fr;
         gap: 12px;
@@ -700,8 +796,177 @@ ul { list-style: none; }
         font-size: 2rem;
     }
     .search-wrapper {
-        top: 60px;
+        top: var(--header-height, 60px);
         margin-top: -30px;
+    }
+
+    /* ---- Search Toggle — Small Phone ---- */
+    .search-toggle-btn {
+        width: 44px;
+        height: 44px;
+        font-size: 1.1rem;
+    }
+    .search-wrapper.search-open .search-form {
+        padding: 16px 14px;
+        margin-top: 10px;
+    }
+    .search-wrapper.search-open.is-stuck .search-form {
+        padding: 12px 12px;
+    }
+    .search-grid {
+        gap: 10px;
+    }
+    .search-field label {
+        font-size: 0.7rem;
+    }
+    .search-field input,
+    .search-field select {
+        padding: 10px 12px;
+        font-size: 0.86rem;
+    }
+    .btn-search {
+        padding: 11px 24px;
+        font-size: 0.88rem;
+    }
+    .hero-cta {
+        padding: 12px 32px;
+        font-size: 0.92rem;
+    }
+}
+
+@media (max-width: 380px) {
+    /* ---- Header / Nav ---- */
+    .header {
+        padding: 12px 0;
+    }
+    .logo {
+        font-size: 0.92rem;
+        gap: 6px;
+    }
+    .logo-icon {
+        font-size: 1.2rem;
+    }
+    .nav {
+        gap: 10px;
+    }
+    .nav-link {
+        font-size: 0.75rem;
+    }
+    .nav-login {
+        padding: 5px 12px;
+        font-size: 0.75rem;
+    }
+    .nav-user {
+        font-size: 0.78rem;
+    }
+
+    /* ---- Hero ---- */
+    .hero {
+        padding: 60px 16px 100px;
+    }
+    .hero-tag {
+        font-size: 0.7rem;
+        padding: 6px 18px;
+    }
+    .hero-title {
+        font-size: 1.7rem;
+    }
+    .hero-subtitle {
+        font-size: 0.9rem;
+    }
+    .hero-cta {
+        padding: 11px 26px;
+        font-size: 0.85rem;
+    }
+
+    /* ---- Search Wrapper ---- */
+    .search-toggle-btn {
+        width: 40px;
+        height: 40px;
+        font-size: 1rem;
+    }
+    .search-wrapper {
+        top: var(--header-height, 56px);
+        margin-top: -26px;
+        padding: 0 12px;
+    }
+    .search-wrapper.search-open .search-form {
+        padding: 14px 12px;
+        margin-top: 8px;
+    }
+    .search-wrapper.search-open.is-stuck .search-form {
+        padding: 10px 10px;
+    }
+    .search-grid {
+        gap: 8px;
+    }
+    .search-field label {
+        font-size: 0.68rem;
+    }
+    .search-field input,
+    .search-field select {
+        padding: 9px 10px;
+        font-size: 0.82rem;
+    }
+    .btn-search {
+        padding: 10px 20px;
+        font-size: 0.85rem;
+    }
+
+    /* ---- Hotel Grid Header ---- */
+    .hotel-grid {
+        padding: 40px 0 60px;
+    }
+    .grid-header h2 {
+        font-size: 1.3rem;
+    }
+    .grid-count {
+        font-size: 0.78rem;
+        padding: 3px 12px;
+    }
+    .empty-state {
+        padding: 40px 0;
+        font-size: 0.9rem;
+    }
+
+    /* ---- Hotel Card ---- */
+    .card-body {
+        padding: 14px 16px 18px;
+    }
+    .card-title {
+        font-size: 1.05rem;
+    }
+    .stars {
+        font-size: 0.82rem;
+    }
+    .rating-count {
+        font-size: 0.75rem;
+    }
+    .price-amount {
+        font-size: 1rem;
+    }
+    .price-currency {
+        font-size: 0.75rem;
+    }
+    .btn-detail {
+        font-size: 0.82rem;
+    }
+    .card-type {
+        font-size: 0.62rem;
+        padding: 4px 12px;
+        bottom: 12px;
+        left: 12px;
+    }
+
+    /* ---- Footer ---- */
+    .footer {
+        padding: 24px 0;
+    }
+    .footer p {
+        font-size: 0.78rem;
+    }
+    .footer-tagline {
+        font-size: 0.72rem;
     }
 }
 

@@ -75,6 +75,9 @@
 
 <!-- ============ SEARCH CARD ============ -->
 <div class="search-wrapper">
+<button type="button" id="searchToggleBtn" class="search-toggle-btn" aria-label="Search ဖွင့်ရန်" aria-expanded="false">
+        <span class="search-toggle-icon">🔍</span>
+    </button>
     <form action="${pageContext.request.contextPath}/UserServlet" method="get" id="searchForm" class="search-form">
         <input type="hidden" name="action" value="search">
         <div class="search-grid">
@@ -179,6 +182,14 @@
         <p class="footer-tagline">Discover Pathein — Stay with Us</p>
     </div>
 </footer>
+
+<!-- ============ SCROLL TO TOP ============ -->
+<button type="button" id="scrollTopBtn" class="scroll-top-btn" aria-label="အပေါ်ဆုံးသို့ ပြန်သွားရန်">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="12" y1="19" x2="12" y2="5"></line>
+        <polyline points="5 12 12 5 19 12"></polyline>
+    </svg>
+</button>
 
 <script src="${pageContext.request.contextPath}/js/script.js"></script>
 

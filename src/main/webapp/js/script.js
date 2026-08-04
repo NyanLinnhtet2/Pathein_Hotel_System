@@ -17,6 +17,9 @@ document.addEventListener("DOMContentLoaded", function () {
     initDirectionsButton();
     initStickySearch();
     initAdminTypeFilter();
+	initSearchToggle();
+	initHeaderOffset();
+	initScrollTopButton();
 });
 
 /* ---------------------------------------------------------------------
@@ -730,4 +733,73 @@ function initStickySearch() {
                headingEl.textContent = selectedType ? selectedType : "All Properties";
            }
        });
+   }
+   
+   /* ---------------------------------------------------------------------
+      Mobile Search Toggle — Icon နှိပ်မှသာ Search Form ပေါ်စေရန်
+      --------------------------------------------------------------------- */
+   function initSearchToggle() {
+       var wrapper = document.querySelector('.search-wrapper');
+       var toggleBtn = document.getElementById('searchToggleBtn');
+       if (!wrapper || !toggleBtn) return;
+
+       var icon = toggleBtn.querySelector('.search-toggle-icon');
+
+       toggleBtn.addEventListener('click', function () {
+           var isOpen = wrapper.classList.toggle('search-open');
+           toggleBtn.classList.toggle('active', isOpen);
+           toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+           if (icon) {
+               icon.textContent = isOpen ? '✕' : '🔍';
+           }
+       });
+   }
+   
+   function initHeaderOffset() {
+       var header = document.querySelector('.header');
+       if (!header) return;
+
+       function setOffset() {
+           document.documentElement.style.setProperty(
+               '--header-height',
+               header.offsetHeight + 'px'
+           );
+       }
+
+       setOffset();
+       window.addEventListener('load', setOffset);
+       window.addEventListener('resize', setOffset);
+   }
+   
+   /* ---------------------------------------------------------------------
+      Scroll To Top Button
+      --------------------------------------------------------------------- */
+   function initScrollTopButton() {
+       var btn = document.getElementById('scrollTopBtn');
+       if (!btn) return;
+
+       var showThreshold = 400;
+       var ticking = false;
+
+       function checkVisibility() {
+           if (window.scrollY > showThreshold) {
+               btn.classList.add('visible');
+           } else {
+               btn.classList.remove('visible');
+           }
+           ticking = false;
+       }
+
+       window.addEventListener('scroll', function () {
+           if (!ticking) {
+               window.requestAnimationFrame(checkVisibility);
+               ticking = true;
+           }
+       });
+
+       btn.addEventListener('click', function () {
+           window.scrollTo({ top: 0, behavior: 'smooth' });
+       });
+
+       checkVisibility();
    }
